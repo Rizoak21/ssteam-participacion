@@ -2525,7 +2525,10 @@ function rcfg(){ state.raffle=state.raffle||{}; const r=state.raffle;
   if(!r.opts) r.opts={viceAvg:true,gMina:false,gExplo:false,gBrumaAvg:false,weighted:false};
   if(r.opts.vMina==null){ r.opts.vMina=false; r.opts.vExplo=false; }
   if(!r.history) r.history=[];
+  // No participan en ningún sorteo (Thalioxa y las dos cuentas de RIZOAK21; se pueden agregar más)
+  if(!r.excluded) r.excluded=state.roster.filter(m=>['thalioxa','rizoak21'].includes(coreName(m.name))).map(m=>m.id);
   return r; }
+function raffleOut(r){ return new Set([...r.viceFixed,...r.gloriaFixed,...(r.excluded||[])]); }
 function randInt(n){ const a=new Uint32Array(1); crypto.getRandomValues(a); return a[0]%n; } // aleatorio seguro
 function weightedPick(pool){ const tot=pool.reduce((t,x)=>t+x.t,0); let k=randInt(tot); for(const x of pool){ if(k<x.t) return x; k-=x.t; } return pool[pool.length-1]; }
 // Situación de cada miembro para el sorteo (semana de Mina elegida + temporadas actuales)
@@ -2548,7 +2551,7 @@ function vicePoolOf(st,fixed,o){ return st.list.filter(x=>!fixed.has(x.m.id)&&x.
 function rName(id){ return (member(id)||{}).name||'—'; }
 function renderRaffle(){
   const sec=document.getElementById('s-sorteo'), r=rcfg(), st=raffleStatus(), cur=r.current||{};
-  const fixed=new Set([...r.viceFixed,...r.gloriaFixed]);
+  const fixed=raffleOut(r);
   const opts=r.opts;
   // Paso 1: candidatos a vicelíder
   const vicePool=vicePoolOf(st,fixed,opts);
@@ -2567,6 +2570,11 @@ function renderRaffle(){
       <h3 style="margin-top:0">📌 Fijos (no entran a ningún sorteo)</h3>
       <div class="row"><span class="small muted">Vicelíder fijo:</span>${sel('viceFixed',0)}</div>
       <div class="row" style="margin-top:6px"><span class="small muted">Gloria fijos:</span>${sel('gloriaFixed',0)}${sel('gloriaFixed',1)}</div>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">🚫 No participan en los sorteos</h3>
+      <div class="row" style="gap:6px">${(r.excluded||[]).filter(id=>member(id)).map(id=>`<span class="tag" style="font-size:13px">${dot(member(id))}${esc(rName(id))} <button class="btn sec small" data-rexdel="${id}" title="Quitar de esta lista" style="padding:0 6px;margin-left:4px">✕</button></span>`).join('')||'<span class="small muted">Nadie</span>'}</div>
+      <div class="row" style="margin-top:8px"><select data-rexadd style="max-width:260px"><option value="">➕ Agregar a alguien…</option>${sortedRoster().filter(m=>!(r.excluded||[]).includes(m.id)).map(m=>`<option value="${m.id}">${esc(m.name)}</option>`).join('')}</select></div>
     </div>
 
     <div class="card" style="border-color:${viceDone?'var(--ok)':'var(--accent)'}">
@@ -2709,7 +2717,7 @@ function rollAnimation(boxId,names,finalHtml,done){
 }
 // Imagen del top de participantes de cada sorteo (ordenado por diamantes en Brumarina)
 function raffleTopImage(kind){
-  const r=rcfg(), st=raffleStatus(), fixed=new Set([...r.viceFixed,...r.gloriaFixed]), o=r.opts, cur=r.current||{};
+  const r=rcfg(), st=raffleStatus(), fixed=raffleOut(r), o=r.opts, cur=r.current||{};
   let pool, winners;
   if(kind==='vice'){ pool=vicePoolOf(st,fixed,o); winners=cur.vice?[cur.vice]:[]; }
   else { const taken=new Set([...fixed,...(cur.vice?[cur.vice]:[])]);
@@ -2731,7 +2739,7 @@ function raffleTopImage(kind){
       if(kind==='gloria'&&o.weighted) row.push({t:'text',v:'×'+x.t,c:'#7cc4ff'});
       row.push(winners.includes(x.m.id)?{t:'pill',v:'🏆 ganador',c:'#ffd166'}:{t:'text',v:''}); return row; }),
     legend:[['#2ecc8f','arriba del promedio'],['#ffc048','debajo del promedio'],['#ffd166','ganador']],
-    note:'Fijos fuera del sorteo: '+[...r.viceFixed,...r.gloriaFixed].map(rName).join(', ')+'. Sorteo aleatorio, uno a la vez.'
+    note:'Fijos fuera del sorteo: '+[...r.viceFixed,...r.gloriaFixed].map(rName).join(', ')+((r.excluded||[]).length?' · No participan: '+r.excluded.map(rName).join(', '):'')+'. Sorteo aleatorio, uno a la vez.'
   });
 }
 function raffleText(){ const r=rcfg(), c=r.current;
@@ -2746,11 +2754,13 @@ function raffleImage(){ const r=rcfg(), c=r.current;
     note:'Base Brumarina. Vicelíder: cumple su cuota y arriba del promedio. Gloria: activos en Brumarina. Sorteo aleatorio, uno a la vez.'}); }
 document.addEventListener('change',e=>{
   if(e.target.matches('[data-ropt]')){ rcfg().opts[e.target.dataset.ropt]=e.target.checked; save(); renderRaffle(); }
+  if(e.target.matches('[data-rexadd]')&&e.target.value){ const r=rcfg(); r.excluded=[...(r.excluded||[]),e.target.value]; save(); renderRaffle(); return; }
   if(e.target.matches('[data-rfix]')){ const r=rcfg(), k=e.target.dataset.rfix, i=+e.target.dataset.i; r[k][i]=e.target.value||undefined; r[k]=r[k].filter(Boolean); save(); renderRaffle(); }
 });
 document.addEventListener('click',e=>{
+  const xd=e.target.closest('[data-rexdel]'); if(xd){ const r=rcfg(); r.excluded=(r.excluded||[]).filter(id=>id!==xd.dataset.rexdel); save(); renderRaffle(); return; }
   const d=e.target.closest('[data-rdraw]');
-  if(d){ const r=rcfg(), st=raffleStatus(), fixed=new Set([...r.viceFixed,...r.gloriaFixed]), o=r.opts; r.current=r.current||{};
+  if(d){ const r=rcfg(), st=raffleStatus(), fixed=raffleOut(r), o=r.opts; r.current=r.current||{};
     d.disabled=true;
     if(d.dataset.rdraw==='vice'){
       const pool=vicePoolOf(st,fixed,o); if(!pool.length) return;
