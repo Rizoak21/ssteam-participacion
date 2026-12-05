@@ -338,6 +338,7 @@ body.viewer .cell{cursor:default}
     <div class="row" style="margin-top:8px">
       <button class="btn" id="publishBtn">📢 Publicar para el clan</button>
       <button class="btn sec" id="exportJson">💾 Exportar respaldo</button>
+      <button class="btn sec" id="viewAsClan">👀 Ver como el clan</button>
       <button class="btn sec" id="importJson">📂 Importar respaldo</button>
       <input type="file" id="importFile" accept=".json,application/json" hidden>
       <button class="btn danger" id="resetAll">Borrar todo</button>
@@ -465,7 +466,7 @@ let state;
 try{ state=JSON.parse(localStorage.getItem(KEY)) || freshState(); }catch(e){ state=freshState(); }
 // ¿Quién abre la app? El administrador (tiene capturas propias guardadas) o alguien del clan (solo ve lo publicado)
 const OWNER_KEY='sst-owner';
-if((state.batches||[]).some(b=>!String(b.sig||'').startsWith('seed|'))) try{ localStorage.setItem(OWNER_KEY,'1'); }catch(e){}
+try{ if(localStorage.getItem(OWNER_KEY)!=='0'&&(state.batches||[]).some(b=>!String(b.sig||'').startsWith('seed|'))) localStorage.setItem(OWNER_KEY,'1'); }catch(e){}
 const IS_OWNER=(()=>{ try{ return localStorage.getItem(OWNER_KEY)==='1'; }catch(e){ return false; } })();
 let VIEWER=false;
 // Nombres temporales en el juego (bromas a Chuy): se reconocen como su dueño real
@@ -2625,7 +2626,19 @@ function viewerBar(ts){
   document.getElementById('viewerBar').innerHTML=`<div class="vbar"><span class="grow">👀 <b>Modo vista del clan</b> · datos publicados el ${new Date(ts).toLocaleString('es-MX',{day:'numeric',month:'long',hour:'numeric',minute:'2-digit'})}</span>
     <button class="btn sec small" id="iAmAdmin">Soy administrador</button></div>`;
 }
-document.addEventListener('click',e=>{ if(e.target.id==='iAmAdmin'&&confirm('¿Eres el administrador? La app usará los datos guardados en este dispositivo y podrás subir capturas.')){ try{ localStorage.setItem(OWNER_KEY,'1'); }catch(_){} location.reload(); } });
+// Contraseña del administrador (solo se guarda su huella SHA-256, no el texto)
+const ADMIN_HASH='743dfb8cff248d3e70685dec45c55eb02511ae738c59fce6e28bee3914110c39';
+async function sha256(t){ const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)); return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join(''); }
+document.addEventListener('click',async e=>{
+  if(e.target.id==='iAmAdmin'){
+    const pw=prompt('🔒 Contraseña del administrador:'); if(pw==null) return;
+    if(await sha256(pw.trim())!==ADMIN_HASH){ toast('❌ Contraseña incorrecta'); return; }
+    try{ localStorage.setItem(OWNER_KEY,'1'); }catch(_){} location.reload();
+  }
+  if(e.target.id==='viewAsClan'&&confirm('¿Cambiar a modo vista? Verás lo publicado para el clan. Tus datos de este dispositivo no se borran; para volver usa “Soy administrador” y tu contraseña.')){
+    try{ localStorage.setItem(OWNER_KEY,'0'); }catch(_){} location.reload();
+  }
+});
 (async function startViewer(){
   if(IS_OWNER||!/^https?:$/.test(location.protocol)) return;
   try{
