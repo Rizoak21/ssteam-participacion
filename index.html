@@ -1152,15 +1152,17 @@ function memberOptions(sel){
 function phaseOptions(sel){ return MINA_PHASES.map(p=>`<option value="${p.id}" ${p.id===sel?'selected':''}>${p.name}</option>`).join(''); }
 // Una captura está "lista" cuando todo está asignado, con puntaje y en orden
 // En Exploración los puntajes solo pueden ser 0 o múltiplos de 100
-// Misma persona en otra captura subida en el mismo rato (3 h) con otro número: una de las dos se leyó mal
-function conflictOf(b,r){ if(!r.memberId||r.score==null||b.source==='tabla') return null;
-  for(const o of state.batches){ if(o===b||o.event!==b.event||o.period!==b.period||(b.event==='mina'&&o.phase!==b.phase)||o.source==='tabla') continue;
-    if(Math.abs((o.ts||0)-(b.ts||0))>3*36e5) continue;
+// Misma persona en otra captura subida en la MISMA tanda (20 min) con otro número: una de las dos se leyó mal.
+// No cuenta si ya corregiste/confirmaste ese número, o si marcaste alguna de las capturas como revisada.
+function conflictOf(b,r){ if(!r.memberId||r.score==null||r.ok||b.reviewed||b.source==='tabla') return null;
+  for(const o of state.batches){ if(o===b||o.reviewed||o.event!==b.event||o.period!==b.period||(b.event==='mina'&&o.phase!==b.phase)||o.source==='tabla') continue;
+    if(Math.abs((o.ts||0)-(b.ts||0))>20*6e4) continue;
     const x=o.rows.find(y=>y.memberId===r.memberId&&y.score!=null);
-    if(x&&x.score!==r.score&&!state.manual[[b.event,b.period,b.phase||''].join('|')]?.[r.memberId]) return x.score; }
+    if(x&&!x.ok&&x.score!==r.score) return x.score; }
   return null; }
-function batchDoubts(b){ const d=b.noOrder?b.rows.map(()=>false):orderCheck(b.rows); if(b.event==='explo') b.rows.forEach((r,i)=>{ if(r.score!=null&&r.score%100!==0) d[i]=true; });
-  b.rows.forEach((r,i)=>{ if(conflictOf(b,r)!=null) d[i]=true; }); return d; }
+function batchDoubts(b){ if(b.reviewed) return b.rows.map(()=>false);
+  const d=b.noOrder?b.rows.map(()=>false):orderCheck(b.rows); if(b.event==='explo') b.rows.forEach((r,i)=>{ if(r.score!=null&&r.score%100!==0) d[i]=true; });
+  b.rows.forEach((r,i)=>{ if(conflictOf(b,r)!=null) d[i]=true; if(r.ok) d[i]=false; }); return d; }
 function batchOk(b){ return b && b.rows.length>0 && b.rows.every(r=>r.memberId&&r.score!=null) && !batchDoubts(b).some(Boolean); }
 function renderBatches(){
   const box=document.getElementById('batches');
@@ -1197,7 +1199,8 @@ function renderBatches(){
             ${b.event==='mina'?`<select data-k="phase">${phaseOptions(b.phase)}</select>`:''}
           </div>
           ${okB?`<div class="small" style="margin-top:4px;color:var(--ok)">✅ Lista <button class="btn sec small" data-close="${e.id}" style="padding:2px 8px">▴ Minimizar</button></div>`:''}
-          <div class="small muted" style="margin-top:4px">${b.source==='tabla'?`<span class="tag">Tabla de Excel</span> ${b.prevCol?'columna F-ANT · semana del '+fmtDate(b.period):'columna FASES · semana del '+fmtDate(b.period)} · `:''}${b.rows.length} jugadores leídos · ${unm?`<span style="color:var(--warn)">${unm} sin reconocer</span>`:'todos reconocidos ✅'}${nd?` · <span style="color:#ff9f43">${nd} puntaje(s) dudoso(s)${b.event==='explo'?' (fuera de orden o no múltiplo de 100)':' (fuera de orden)'}, revísalos</span>`:''} ${b.detected?'':'· <span style="color:var(--warn)">evento no detectado, revisa</span>'}</div>
+          <div class="small muted" style="margin-top:4px">${b.source==='tabla'?`<span class="tag">Tabla de Excel</span> ${b.prevCol?'columna F-ANT · semana del '+fmtDate(b.period):'columna FASES · semana del '+fmtDate(b.period)} · `:''}${b.rows.length} jugadores leídos · ${unm?`<span style="color:var(--warn)">${unm} sin reconocer</span>`:'todos reconocidos ✅'}${nd?(()=>{ const nc=b.rows.filter(r=>conflictOf(b,r)!=null).length;
+     return ` · <span style="color:#ff9f43">${nd} puntaje(s) dudoso(s) (${[nc?`${nc} no coincide(n) con otra captura`:null, nd-nc?(b.event==='explo'?'fuera de orden o no múltiplo de 100':'fuera de orden'):null].filter(Boolean).join(' · ')}): corrígelos o toca “Ya los revisé”</span> <button class="btn sec small" data-reviewed="${b.id}" style="padding:2px 8px">✔ Ya los revisé</button>`; })():''} ${b.detected?'':'· <span style="color:var(--warn)">evento no detectado, revisa</span>'}</div>
         </div>
         <div class="row"><button class="btn sec small" data-view="${e.id}">${e.showFull?'🙈 Ocultar captura':'👁 Ver captura'}</button>
         <button class="btn danger small" data-del="${b.id}">Quitar</button></div>
@@ -1211,6 +1214,19 @@ function renderBatches(){
       </div>
     </div>`;
   }).join('') || '<div class="small muted" style="margin-top:10px">Aún no hay capturas en esta sesión.</div>';
+  // Capturas de antes (de la semana/temporada actual) que no están en esta sesión: siguen contando aunque no se vean
+  const olds=state.batches.filter(b=>b.source!=='tabla'&&!session.some(e=>e.batchId===b.id)&&(b.event==='mina'?b.period===ui.minaWeek:b.period===currentSeason(b.event))).sort((a,b)=>b.ts-a.ts);
+  if(olds.length){
+    const higher=b=>b.rows.filter(r=>r.memberId&&r.score!=null).map(r=>{ // números que ninguna captura más nueva confirma y alguna más nueva contradice
+      const newer=state.batches.filter(o=>o!==b&&o.ts>b.ts&&o.event===b.event&&o.period===b.period&&(b.event!=='mina'||o.phase===b.phase)).map(o=>o.rows.find(y=>y.memberId===r.memberId&&y.score!=null)).filter(Boolean);
+      return newer.length&&newer.every(x=>x.score<r.score)?`${member(r.memberId).name} ${r.score} (nueva: ${newer[newer.length-1].score})`:null; }).filter(Boolean);
+    box.innerHTML+=`<details class="card" style="margin-top:12px"${olds.some(b=>higher(b).length)?' open':''}><summary style="cursor:pointer"><b>🗂️ Capturas de antes (${olds.length})</b> <span class="small muted">· siguen contando aunque no salgan arriba; quita las que se leyeron mal</span></summary>
+      ${olds.map(b=>{ const h=higher(b); return `<div class="row small" style="border-top:1px solid var(--line);padding:8px 0;gap:8px">
+        <div class="grow">${EVENTS[b.event].icon} <b>${EVENTS[b.event].name}</b>${b.event==='mina'?' · '+MINA_PHASES.find(p=>p.id===b.phase).name:''} · ${new Date(b.ts).toLocaleString('es-MX',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})} · ${b.rows.length} jugadores
+          <div class="muted">${b.rows.slice(0,4).map(r=>`${esc((member(r.memberId)||{}).name||'?')} ${r.score??'?'}`).join(' · ')}${b.rows.length>4?' …':''}</div>
+          ${h.length?`<div style="color:#ff9f43">⚠️ Más alto que en capturas nuevas: ${h.map(esc).join(', ')}. Si la nueva está bien, quita esta.</div>`:''}</div>
+        <button class="btn sec small" data-adopt="${b.id}">✏️ Abrir</button><button class="btn danger small" data-del="${b.id}">Quitar</button></div>`; }).join('')}</details>`;
+  }
 }
 document.getElementById('batches').addEventListener('change',ev=>{
   const el=ev.target, bEl=el.closest('[data-b]'); if(!bEl) return;
@@ -1229,7 +1245,7 @@ document.getElementById('batches').addEventListener('change',ev=>{
       if(m && al && simToText(coreName(m.name),[al])<MATCH_MIN && !m.aliases.includes(al)) m.aliases.push(al);
     }
   }
-  else if(el.dataset.score!=null){ const v=el.value.trim(); b.rows[+el.dataset.score].score=v===''?null:Math.max(0,parseInt(v,10)||0); }
+  else if(el.dataset.score!=null){ const v=el.value.trim(), r=b.rows[+el.dataset.score]; r.score=v===''?null:Math.max(0,parseInt(v,10)||0); r.ok=true; } // lo que corriges queda confirmado
   save(); renderBatches(); renderAll();
 });
 document.getElementById('batches').addEventListener('click',ev=>{
@@ -1239,6 +1255,10 @@ document.getElementById('batches').addEventListener('click',ev=>{
   if(op||cl){ const e=session.find(x=>x.id===(op||cl)); if(e){ e.open=!!op; if(cl) e.showFull=false; renderBatches(); } return; }
   const v=ev.target.dataset.view;
   if(v){ const e=session.find(x=>x.id===v); if(e&&e.full){ e.showFull=!e.showFull; renderBatches(); } return; }
+  const ad=ev.target.dataset.adopt;
+  if(ad){ const b=state.batches.find(x=>x.id===ad); if(b){ session.unshift({id:uid(),file:'captura anterior',thumb:'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="60" height="90"><rect width="60" height="90" rx="8" fill="#1b3f86"/><text x="30" y="55" font-size="28" text-anchor="middle">📷</text></svg>'),error:null,batchId:b.id,rowImgs:[],showFull:false,open:true}); renderBatches(); window.scrollTo({top:document.getElementById('batches').offsetTop-80,behavior:'smooth'}); } return; }
+  const rv=ev.target.dataset.reviewed;
+  if(rv){ const b=state.batches.find(x=>x.id===rv); if(b){ b.reviewed=true; save(); renderBatches(); renderAll(); toast('Captura marcada como revisada ✅'); } return; }
   const id=ev.target.dataset.del; if(!id) return;
   if(!confirm('¿Quitar esta captura y sus datos?')) return;
   const gone=state.batches.find(b=>b.id===id), e=session.find(x=>x.batchId===id);
