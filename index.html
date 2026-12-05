@@ -233,6 +233,7 @@ nav button .ns{display:none}
   </div>
   <div class="card" id="minaMedals"></div>
   <div class="card" id="minaRound"></div>
+  <div class="card" id="minaStand" style="overflow-x:auto"></div>
   <div class="card" id="minaWeekly" style="overflow-x:auto"></div>
   <div class="stats" id="minaStats"></div>
   <div class="card">
@@ -791,6 +792,75 @@ async function ocrTable(canvas){
   out.hasPrev=hasPrev; out.prevs=prevs;
   return out;
 }
+// ====== Pantalla de ronda (Fase de enfrentamiento): clan rival, meta y nuestros emblemas ======
+function grayCanvas(src,x,y,w,h,scale,th){
+  const c=document.createElement('canvas'); c.width=Math.round(w*scale); c.height=Math.round(h*scale);
+  const g=c.getContext('2d'); g.filter='grayscale(1)'; g.drawImage(src,x,y,w,h,0,0,c.width,c.height);
+  if(th!=null){ const im=g.getImageData(0,0,c.width,c.height), d=im.data; for(let i=0;i<d.length;i+=4){ const v=d[i]>th?0:255; d[i]=d[i+1]=d[i+2]=v; } g.putImageData(im,0,0); }
+  return c;
+}
+async function parseRoundScreen(canvas){
+  const {names}=await getWorkers(), W=canvas.width, H=canvas.height, sc=W<800?2:1;
+  await names.setParameters({tessedit_pageseg_mode:'6'});
+  try{
+    const top=await names.recognize(grayCanvas(canvas,0,0,W,Math.round(H*0.22),sc));
+    if(!/enfrentamiento|ronda|alineaci|clanes/i.test(top.data.text)) return null;
+    await names.setParameters({tessedit_pageseg_mode:'11'});
+    const full=await names.recognize(grayCanvas(canvas,0,0,W,H,sc),{},{blocks:true,text:true});
+    const text=full.data.text.replace(/\s+/g,' '), words=wordsOf(full.data);
+    const rm=[...(top.data.text+' '+text).matchAll(/ronda\s*(\d)/gi)].map(m=>+m[1]).find(n=>n>=1&&n<=3);
+    const info={round:rm?'r'+rm:null};
+    // Pantalla "Alineación de ataque del jefe aliado": 17290/21100
+    const fr=text.match(/(\d{3,6})\s*\/\s*(\d{3,6})/);
+    if(/alineaci|conseguidos/i.test(text)&&fr){ info.type='atk'; info.rivalEmblems=+fr[1]; info.rivalGoal=+fr[2];
+      const nm=text.match(/por el clan\s+(.+?)\s*[:;]?\s*\d{3,6}\s*\//i)||text.match(/clan\s+(.+?)\s+defendiendo/i); if(nm) info.nameRead=nm[1].trim();
+      return info; }
+    // Pantalla del jefe enemigo: "¡Recibe 22100 emblemas…"
+    const gm=text.match(/recibe\s*([\d][\d.,]{2,})\s*emblema/i); if(!gm) return null;
+    info.type='def'; info.goal=+gm[1].replace(/[.,]/g,'');
+    const gana=words.filter(w=>/^¡?gana$/i.test(w.text)||/^emblema/i.test(w.text)).sort((a,b)=>a.bbox.y0-b.bbox.y0)[0];
+    if(gana){
+      const gy=gana.bbox.y0/sc, gh=(gana.bbox.y1-gana.bbox.y0)/sc;
+      // nuestros emblemas: número a la izquierda, abajo del texto de reglas
+      const nums=words.filter(w=>/^\d{2,6}$/.test(w.text)&&w.bbox.x1/sc<W*0.3&&w.bbox.y0/sc>gy).sort((a,b)=>a.bbox.y0-b.bbox.y0);
+      if(nums.length) info.ours=+nums[0].text;
+      // nombre del clan: recuadro gris justo arriba del texto de reglas (letras blancas)
+      await names.setParameters({tessedit_pageseg_mode:'7'});
+      const y0=Math.max(0,Math.round(gy-gh*3.4)), y1=Math.round(gy-gh*0.6);
+      const nr=await names.recognize(grayCanvas(canvas,Math.round(W*0.30),y0,Math.round(W*0.67),Math.max(8,y1-y0),3,200));
+      info.nameRead=nr.data.text.trim();
+    }
+    return info;
+  } finally { await names.setParameters({tessedit_pageseg_mode:'7'}); }
+}
+// Aplica lo leído a la ronda de la semana (y aprende medallas→emblemas si ya conocemos al rival)
+function matchRival(wk,nameRead){ const rv=rivalsOf(wk); if(!nameRead||!rv.length) return null; const toks=tokens(nameRead);
+  const best=rv.map(r=>({r,s:simToText(coreName(r.name),toks)})).sort((a,b)=>b.s-a.s)[0]; return best&&best.s>=0.6?best.r:null; }
+function applyRoundInfo(info){
+  const wk=ui.minaWeek, live=minaPhaseAt(new Date());
+  let ph=info.round||(['r1','r2','r3'].includes(live)?live:(['r1','r2','r3'].includes(ui.minaPhase)?ui.minaPhase:'r1'));
+  const notes=[];
+  if(info.type==='atk'){
+    const pk=matchRival(wk,info.nameRead);
+    // si no se leyó la ronda, la deducimos por el clan (cada clan va en una ronda)
+    if(!info.round&&pk){ const r=['r1','r2','r3'].find(x=>roundCfg(wk,x).rival===pk.name); if(r) ph=r; }
+    setRoundCfg(wk,ph,'rivalEmblems',info.rivalEmblems); setRoundCfg(wk,ph,'rivalGoal',info.rivalGoal);
+    if(pk&&!roundCfg(wk,ph).rival) setRoundCfg(wk,ph,'rival',pk.name);
+    notes.push(`${pk?pk.name:'el rival'} lleva ${nf(info.rivalEmblems)} / ${nf(info.rivalGoal)} contra nuestro jefe`);
+    if(medalsOf(wk).t&&emblemsFor(medalsOf(wk).t)!==info.rivalGoal) notes.push(`⚠️ la tabla daba ${nf(emblemsFor(medalsOf(wk).t))}`);
+    return {ph,notes}; }
+  setRoundCfg(wk,ph,'goal',info.goal); notes.push(`meta ${nf(info.goal)}`);
+  if(info.ours!=null&&info.ours>=(+roundCfg(wk,ph).ours||0)){ setRoundCfg(wk,ph,'ours',info.ours); notes.push(`llevamos ${nf(info.ours)}`); }
+  // clan rival: por nombre leído, o por descarte entre los 3 clanes de la semana
+  const rv=rivalsOf(wk); let pick=null, how='';
+  { const m=matchRival(wk,info.nameRead); if(m){ pick=m; how='leído'; } }
+  if(!pick&&rv.length){ const used=new Set(['r1','r2','r3'].filter(x=>x!==ph).map(x=>roundCfg(wk,x).rival).filter(Boolean)); const left=rv.filter(r=>!used.has(r.name)); if(left.length===1){ pick=left[0]; how='por descarte'; } }
+  if(pick){ setRoundCfg(wk,ph,'rival',pick.name); notes.push(`rival ${pick.name} (${how})`);
+    if(pick.medals){ learnPair(pick.medals,info.goal); } }
+  else notes.push('rival: elígelo en la lista'+(info.nameRead?` (se leyó “${info.nameRead}”)`:''));
+  return {ph,notes};
+}
+
 function thumb(canvas){ const c=document.createElement('canvas'); const s=120/canvas.height; c.width=Math.round(canvas.width*s); c.height=120; c.getContext('2d').drawImage(canvas,0,0,c.width,c.height); return c.toDataURL('image/jpeg',0.7); }
 
 let queue=[],busy=false,doneCount=0,totalCount=0;
@@ -815,6 +885,11 @@ async function run(){
     const strip=rows=>{ entry.rowImgs=rows.map(r=>r.img); rows.forEach(r=>delete r.img); return rows; };
     try{
       const cv=await fileToCanvas(f); entry.thumb=thumb(cv);
+      // ¿Es la pantalla de una ronda (jefe rival / alineación de ataque)?
+      const rinfo=await parseRoundScreen(cv).catch(()=>null);
+      if(rinfo){ const res=applyRoundInfo(rinfo); save();
+        session.unshift({id:uid(),file:f.name,thumb:entry.thumb,info:`⚔️ ${MINA_PHASES.find(p=>p.id===res.ph).name} · semana del ${fmtDate(ui.minaWeek)}: ${res.notes.join(' · ')}`});
+        doneCount++; renderBatches(); renderAll(); continue; }
       if(isTable(cv)){
         const res=await ocrTable(cv), prevs=res.prevs||[], rowImgs=res.map(r=>r.img);
         const rows=strip(res);
@@ -869,16 +944,17 @@ function renderBatches(){
   const box=document.getElementById('batches');
   let rev=0,ok=0,err=0;
   let dup=0;
-  for(const e of session){ const b=state.batches.find(x=>x.id===e.batchId); if(e.dup) dup++; else if(e.error||!b) err++; else if(batchOk(b)) ok++; else rev++; }
+  for(const e of session){ if(e.info) continue; const b=state.batches.find(x=>x.id===e.batchId); if(e.dup) dup++; else if(e.error||!b) err++; else if(batchOk(b)) ok++; else rev++; }
   document.getElementById('reviewCount').innerHTML=session.length?
     `<span class="tag" style="color:var(--warn)">Por revisar: ${rev}</span>
      <span class="tag" style="color:var(--ok)">Listas: ${ok}</span>
      ${err?`<span class="tag" style="color:var(--bad)">Con error: ${err}</span>`:''}
      ${dup?`<span class="tag" style="color:var(--muted)">Repetidas: ${dup}</span>`:''}`:'';
   // primero las que faltan por revisar, luego errores, al final las listas (minimizadas)
-  const rank=e=>{ const b=state.batches.find(x=>x.id===e.batchId); return e.error||!b?1:batchOk(b)?2:0; };
+  const rank=e=>{ if(e.info) return 2; const b=state.batches.find(x=>x.id===e.batchId); return e.error||!b?1:batchOk(b)?2:0; };
   box.innerHTML=[...session].sort((x,y)=>rank(x)-rank(y)).map(e=>{
     const b=state.batches.find(x=>x.id===e.batchId);
+    if(e.info) return `<div class="batch mini" style="border-color:var(--accent)"><div class="head">${e.thumb?`<img src="${e.thumb}" class="minithumb">`:''}<div class="grow small">📋 <b>Datos de ronda leídos</b> · ${esc(e.info)}</div><button class="btn sec small" data-go="mina">Ver en Mina</button></div></div>`;
     if(e.dup) return `<div class="batch mini"><div class="head"><div class="grow small">♻️ <b>${esc(e.file)}</b> · <span class="muted">${esc(e.error)}</span></div></div></div>`;
     if(e.error||!b) return `<div class="batch err"><div class="head">${e.thumb?`<img src="${e.thumb}">`:''}<div class="grow"><b>${esc(e.file)}</b><div class="small" style="color:var(--bad)">${esc(e.error||'Captura quitada')}</div></div>${!e.error&&e.deleted?`<button class="btn small" data-undo="${e.id}">↩ Recuperar</button>`:''}</div></div>`;
     const unm=b.rows.filter(r=>!r.memberId).length, doubt=batchDoubts(b), nd=doubt.filter(Boolean).length;
@@ -1010,6 +1086,7 @@ function renderMina(){
   document.getElementById('minaMedals').style.display=isF?'':'none';
   document.getElementById('minaRound').style.display=isF?'none':'';
   if(isF) renderMinaMedals(); else renderMinaRound();
+  renderMinaStand();
   renderMinaWeekly();
   renderMinaWeekChart();
   renderMinaTrend();
@@ -1690,13 +1767,20 @@ function roundResult(week,ph){
   const c=roundCfg(week,ph), md=minaWeek(week), t=Math.max(topSum(md[ph].scores).t,+c.ours||0), GG=roundGoals(week,ph), g=GG.baseGoal*(c.overload?2:1);
   const rg=GG.rivalGoal, re=c.rivalEmblems!=null&&c.rivalEmblems!==''?+c.rivalEmblems:null;
   const over=new Date()>=minaWindow(week,ph).end;
-  const def=!g?null: t>=g?'ok': over?'fail':'live';
-  const atk=!rg||re==null?null: re>=rg?'fail': over?'ok':'live';
-  const pts=(def==='ok'?1:0)+(atk==='ok'?1:0);
-  return {t,g,rg,re,def,atk,pts,over};
+  // Si la ronda ya cerró y el último dato no alcanza la meta, puede ser un dato viejo: queda "por confirmar"
+  // hasta que lo confirmes a mano (o subas la captura final).
+  let def=!g?null: t>=g?'ok': over?'unk':'live';
+  let atk=!rg||re==null?null: re>=rg?'fail': over?'unk':'live';
+  if(c.defRes) def=c.defRes; if(c.atkRes) atk=c.atkRes;
+  // Reparto del juego: cada lado parte de 1; +1 si cumplimos nuestra meta, −1 si el rival cumple la suya.
+  //   no/sí → 0–2 · sí/sí → 1–1 · sí/no → 2–0 · no/no → 1–1
+  const known=['ok','fail'].includes(def)&&['ok','fail'].includes(atk);
+  const ours=def==='ok', theirs=atk==='fail';
+  const pts=known?1+(ours?1:0)-(theirs?1:0):0, rivalPts=known?2-pts:null;
+  return {t,g,rg,re,def,atk,pts,rivalPts,known,over};
 }
-const RES_TXT={ok:'✅ lograda',fail:'❌ fracasada',live:'⏳ en curso'};
-const ATK_TXT={ok:'✅ exitoso',fail:'❌ fracasado',live:'⏳ en curso'};
+const RES_TXT={ok:'✅ la cumplimos',fail:'❌ no la cumplimos',live:'⏳ en curso',unk:'❔ por confirmar'};
+const ATK_TXT={ok:'✅ no la cumplió',fail:'❌ sí la cumplió',live:'⏳ en curso',unk:'❔ por confirmar'};
 function renderMinaRound(){
   const box=document.getElementById('minaRound'); if(!box) return;
   const wk=ui.minaWeek, rounds=['r1','r2','r3'];
@@ -1754,9 +1838,12 @@ function renderMinaRound(){
       <div class="kv"><span>El rival lleva</span><b>${rr.re!=null?nf(rr.re):'—'} / ${nf(rr.rg)} (${Math.round(rp*100)}%)${rr.re!=null&&rr.re<rr.rg?` · le faltan ${nf(rr.rg-rr.re)}`:''}</b></div>`; })()}
     ${(()=>{ const rr=roundResult(wk,ph); if(!rr.def&&!rr.atk) return '';
       return `<div class="stats" style="margin-top:12px">
-        <div class="stat"><span class="small muted">🛡️ Nuestra defensa</span><b style="font-size:17px">${rr.def?RES_TXT[rr.def]:'—'}</b></div>
-        <div class="stat"><span class="small muted">🗡️ Nuestro ataque</span><b style="font-size:17px">${rr.atk?ATK_TXT[rr.atk]:'—'}</b></div>
-        <div class="stat"><span class="small muted">Puntos de la ronda</span><b style="color:var(--accent2)">${rr.pts} / 2</b><span class="small muted">${rr.over?'ronda terminada':'parcial'}</span></div></div>`; })()}
+        <div class="stat"><span class="small muted">🛡️ Nuestra meta</span><b style="font-size:17px">${rr.def?RES_TXT[rr.def]:'—'}</b>
+          <select data-rk="defRes" class="small" style="margin-top:6px"><option value="">automático</option><option value="ok" ${cfg.defRes==='ok'?'selected':''}>✅ confirmar: la cumplimos</option><option value="fail" ${cfg.defRes==='fail'?'selected':''}>❌ confirmar: no la cumplimos</option></select></div>
+        <div class="stat"><span class="small muted">🗡️ Meta del rival</span><b style="font-size:17px">${rr.atk?ATK_TXT[rr.atk]:'—'}</b>
+          <select data-rk="atkRes" class="small" style="margin-top:6px"><option value="">automático</option><option value="fail" ${cfg.atkRes==='fail'?'selected':''}>❌ confirmar: el rival sí la cumplió</option><option value="ok" ${cfg.atkRes==='ok'?'selected':''}>✅ confirmar: el rival no la cumplió</option></select></div>
+        <div class="stat"><span class="small muted">Puntos de la ronda</span><b style="color:var(--accent2)">${rr.known?`SSTeam ${rr.pts} – ${rr.rivalPts} ${esc(cfg.rival||'rival')}`:'—'}</b><span class="small muted">${rr.known?(rr.over?'ronda terminada':'si se queda así'):'falta saber si cada clan cumple su meta'}</span></div></div>
+      <div class="small muted" style="margin-top:6px">Reparto: cada clan parte de 1 punto; +1 si cumplimos nuestra meta, −1 si el rival cumple la suya (no/sí 0–2 · sí/sí 1–1 · sí/no 2–0 · no/no 1–1).</div>`; })()}
     ${noAtk.length?`<div class="small" style="margin-top:10px"><b style="color:var(--bad)">No han atacado en esta ronda (${noAtk.length}):</b></div>
       <div class="miss">${noAtk.map(m=>`<span data-player="${m.id}">${esc(m.name)}</span>`).join('')}</div>`:''}`;
 }
@@ -1765,7 +1852,7 @@ document.addEventListener('click',e=>{ const t=e.target.closest('[data-rtab]'); 
 document.addEventListener('change',e=>{ const k=e.target.dataset&&e.target.dataset.rk; if(!k) return;
   const wk=ui.minaWeek, ph=['r1','r2','r3'].includes(ui.minaPhase)?ui.minaPhase:'r1';
   if(k==='rival'&&e.target.value==='__edit'){ ui.editRivals=true; renderMinaRound(); return; }
-  const v=k==='overload'?(e.target.checked||''):k==='rival'?e.target.value.trim():(e.target.value===''?'':+e.target.value);
+  const v=k==='overload'?(e.target.checked||''):(k==='rival'||k==='defRes'||k==='atkRes')?e.target.value.trim():(e.target.value===''?'':+e.target.value);
   setRoundCfg(wk,ph,k,v);
   // al elegir un clan, se llena solo su debuff (medallas) si ya lo conocemos
   if(k==='rival'&&v){ const r=rivalsOf(wk).find(x=>x.name===v); if(r&&r.medals&&!roundCfg(wk,ph).rivalMedals) setRoundCfg(wk,ph,'rivalMedals',r.medals); }
@@ -1787,6 +1874,44 @@ document.addEventListener('click',e=>{
 (function(){ if(state.seeded['ronda1-ataque-2026-11-30']) return; const r=state.minaRounds['2026-11-30'].r1;
   if(r.rivalEmblems==null) r.rivalEmblems=17290; if(r.rivalGoal==null) r.rivalGoal=21100; if(r.ours==null) r.ours=11868;
   state.seeded['ronda1-ataque-2026-11-30']=true; try{ localStorage.setItem(KEY,JSON.stringify(state)); }catch(e){} })();
+// ====== 🏆 Clasificación de clanes de la semana (puntos + emblemas de defensa) ======
+const OUR_CLAN='SSTeam';
+function standOf(wk){ const S=(state.minaStand||{})[wk]||{}; const names=[OUR_CLAN,...rivalsOf(wk).map(r=>r.name)];
+  return {group:S.group||'Campeón', rows:names.map(n=>({name:n,pts:(S.rows||{})[n]?.pts,emb:(S.rows||{})[n]?.emb}))}; }
+function setStand(wk,name,k,v){ state.minaStand=state.minaStand||{}; const S=state.minaStand[wk]=state.minaStand[wk]||{rows:{}}; S.rows=S.rows||{};
+  if(name==null){ S[k]=v; } else { S.rows[name]=S.rows[name]||{}; if(v===''||v==null) delete S.rows[name][k]; else S.rows[name][k]=+v; } save(); }
+function renderMinaStand(){
+  const box=document.getElementById('minaStand'); if(!box) return;
+  const wk=ui.minaWeek, st=standOf(wk);
+  if(st.rows.length<2){ box.innerHTML='<h3 style="margin-top:0">🏆 Clasificación de clanes</h3><div class="small muted">Primero agrega los 3 clanes rivales de la semana (en Rondas → Clan rival → Editar).</div>'; return; }
+  const sorted=[...st.rows].sort((a,b)=>((b.pts??-1)-(a.pts??-1))||((b.emb??-1)-(a.emb??-1)));
+  const ours=sorted.findIndex(r=>r.name===OUR_CLAN)+1, sup=st.group==='Campeón supremo';
+  const zone=pos=>pos<=2?(sup?'se mantiene en Campeón supremo':'asciende a Campeón supremo'):(sup?'desciende a Campeón':'se mantiene en Campeón');
+  const appPts=['r1','r2','r3'].reduce((t,r)=>t+roundResult(wk,r).pts,0);
+  const second=sorted[1], me=sorted[ours-1];
+  box.innerHTML=`<div class="row"><h3 class="grow" style="margin:0">🏆 Clasificación de clanes · semana del ${fmtDate(wk)}</h3>
+      <label class="small">Grupo <select data-stg>${['Campeón','Campeón supremo'].map(g=>`<option ${g===st.group?'selected':''}>${g}</option>`).join('')}</select></label></div>
+    <div class="small muted" style="margin:4px 0 8px">Puntos por ronda: cada clan parte de 1; +1 si cumple su meta, −1 si el rival cumple la suya. Si empatan en puntos, decide el total de emblemas de defensa.</div>
+    <table><tr><th>#</th><th>Clan</th><th class="c">Puntos</th><th class="c">Emblemas de defensa</th><th>Resultado</th></tr>
+    ${sorted.map((r,i)=>`<tr style="${r.name===OUR_CLAN?'background:rgba(255,209,102,.1)':''}"><td class="pos">${i+1}</td><td><b>${esc(r.name)}</b></td>
+      <td class="c"><input type="number" min="0" max="6" data-stn="${esc(r.name)}" data-stk="pts" value="${r.pts??''}" style="width:60px"></td>
+      <td class="c"><input type="number" min="0" data-stn="${esc(r.name)}" data-stk="emb" value="${r.emb??''}" style="width:100px"></td>
+      <td class="small" style="color:${i<2?'var(--ok)':sup?'var(--bad)':'var(--muted)'}">${zone(i+1)}</td></tr>`).join('')}</table>
+    <div class="small" style="margin-top:8px">${me&&me.pts!=null?(ours<=2?`✅ <b>SSTeam va ${ours}.º</b> → ${zone(ours)}.`:`⚠️ <b>SSTeam va ${ours}.º</b> → ${zone(ours)}. Para el 2.º lugar: ${second.pts!=null?`${second.pts-me.pts>0?`faltan ${second.pts-me.pts} punto(s)`:'mismos puntos'}${second.emb!=null&&me.emb!=null?` y ${nf(Math.max(0,second.emb-me.emb))} emblemas de defensa`:''}`:'—'}.`):'Escribe los puntos y emblemas que muestra la Clasificación del juego.'}
+      <span class="muted"> · Según la app, SSTeam lleva ${appPts} punto(s) en las rondas.</span></div>`;
+}
+document.addEventListener('change',e=>{
+  if(e.target.matches('[data-stg]')){ setStand(ui.minaWeek,null,'group',e.target.value); renderMinaStand(); }
+  if(e.target.matches('[data-stn]')){ setStand(ui.minaWeek,e.target.dataset.stn,e.target.dataset.stk,e.target.value); renderMinaStand(); }
+});
+(function(){ state.seeded=state.seeded||{}; if(state.seeded['r1-resultado-2026-11-30']) return;
+  const r=((state.minaRounds||{})['2026-11-30']||{}).r1; if(r){ if(!r.defRes) r.defRes='fail'; if(!r.atkRes) r.atkRes='fail'; }
+  state.seeded['r1-resultado-2026-11-30']=true; try{ localStorage.setItem(KEY,JSON.stringify(state)); }catch(e){} })();
+// Clasificación de la semana del 30 nov (captura de la ronda 2)
+(function(){ state.seeded=state.seeded||{}; if(state.seeded['stand-2026-11-30']) return;
+  state.minaStand=state.minaStand||{}; state.minaStand['2026-11-30']={group:'Campeón',rows:{'追光極境':{pts:2,emb:47182},'Swipers RzR':{pts:2,emb:32338},'SSTeam':{pts:0,emb:26951},'ShadowHeart':{pts:0,emb:22934}}};
+  state.seeded['stand-2026-11-30']=true; try{ localStorage.setItem(KEY,JSON.stringify(state)); }catch(e){} })();
+
 // ====== Resumen semanal: Fase 1 + cada ronda con su rival y debuff ======
 function renderMinaWeekly(){
   const box=document.getElementById('minaWeekly'); if(!box) return;
@@ -1795,8 +1920,9 @@ function renderMinaWeekly(){
     const rs=['r1','r2','r3'].map(r=>{ const c=roundCfg(w,r), t=md[r].evaluated||c.ours?Math.max(md[r].evaluated?topSum(md[r].scores).t:0,+c.ours||0):null, g=roundGoals(w,r).baseGoal*(c.overload?2:1); return {w,r,c,t,g}; });
     return {w,lvl:levelOf(w),f:md.clasif.evaluated?f:null,rs}; });
   const cell=x=>{ if(x.t==null&&!x.c.rival&&!x.g) return '<span class="muted">—</span>';
-    const rr=roundResult(x.w,x.r), ic=v=>v==='ok'?'✅':v==='fail'?'❌':v==='live'?'⏳':'·';
-    const res=(rr.def||rr.atk)?`<div class="small">🛡️${ic(rr.def)} 🗡️${ic(rr.atk)} <b>${rr.pts} pt</b></div>`:'';
+    const rr=roundResult(x.w,x.r), ic=v=>v==='ok'?'✅':v==='fail'?'❌':v==='live'?'⏳':v==='unk'?'❔':'·';
+    const icR=v=>v==='ok'?'❌':v==='fail'?'✅':v==='live'?'⏳':v==='unk'?'❔':'·';
+    const res=(rr.def||rr.atk)?`<div class="small">nosotros ${ic(rr.def)} · rival ${icR(rr.atk)} ${rr.known?`<b>${rr.pts}–${rr.rivalPts}</b>`:''}</div>`:'';
     const ok=x.g&&x.t!=null&&x.t>=x.g;
     return `<div><b>${x.t!=null?nf(x.t):'—'}</b>${x.g?` <span class="muted">/ ${nf(x.g)}</span> ${x.t!=null?(ok?'✅':`<span style="color:var(--warn)">${Math.round(x.t/x.g*100)}%</span>`):''}`:''}</div>
       <div class="small muted">${x.c.rival?esc(x.c.rival):''}${x.c.rivalMedals?` · debuff ${kfmt(x.c.rivalMedals)}`:''}${x.c.overload?' · ⚡':''}</div>${res}`; };
@@ -1809,9 +1935,9 @@ function renderMinaWeekly(){
       <div><div class="small"><b>🏅 Fase 1 · medallas</b></div>${multiChart(fser,last.map(d=>fmtDate(d.w)),{w:380,h:200})}</div>
       <div><div class="small"><b>⚔️ Rondas · % de la meta de defensa</b> <span class="muted">(compara bien aunque cambie el debuff)</span></div>${ser.length?multiChart(ser,last.map(d=>fmtDate(d.w)),{w:380,h:200,suf:'%',ref:100}):'<div class="small muted" style="margin-top:8px">Escribe la meta de cada ronda para ver su %.</div>'}</div>
     </div>
-    <table style="margin-top:10px"><tr><th>Semana</th><th class="c">Dif.</th><th>Fase 1</th><th>Ronda 1</th><th>Ronda 2</th><th>Ronda 3</th><th class="c">Puntos</th></tr>
-    ${[...data].reverse().map(d=>`<tr><td><a href="#" data-gowk="${d.w}">${fmtDate(d.w)}</a></td><td class="c">${d.lvl??'—'}</td><td><b>${d.f!=null?nf(d.f):'—'}</b></td>${d.rs.map(x=>`<td>${cell(x)}</td>`).join('')}<td class="c"><b style="color:var(--accent2)">${d.rs.reduce((t,x)=>t+roundResult(d.w,x.r).pts,0)} / 6</b></td></tr>`).join('')}</table>
-    <div class="small muted">🛡️ nuestra defensa (llegamos a la meta) · 🗡️ nuestro ataque (el rival no llegó a la suya). 1 punto por cada uno que sale bien.</div>`;
+    <table style="margin-top:10px"><tr><th>Semana</th><th class="c">Dif.</th><th>Fase 1</th><th>Ronda 1</th><th>Ronda 2</th><th>Ronda 3</th><th class="c">Puntos</th><th class="c">Lugar</th></tr>
+    ${[...data].reverse().map(d=>`<tr><td><a href="#" data-gowk="${d.w}">${fmtDate(d.w)}</a></td><td class="c">${d.lvl??'—'}</td><td><b>${d.f!=null?nf(d.f):'—'}</b></td>${d.rs.map(x=>`<td>${cell(x)}</td>`).join('')}<td class="c"><b style="color:var(--accent2)">${d.rs.reduce((t,x)=>t+roundResult(d.w,x.r).pts,0)} / 6</b></td><td class="c">${(()=>{ const st=standOf(d.w), so=[...st.rows].sort((a,b)=>((b.pts??-1)-(a.pts??-1))||((b.emb??-1)-(a.emb??-1))), i=so.findIndex(r=>r.name===OUR_CLAN), me=so[i]; return me&&me.pts!=null?`<b style="color:${i<2?'var(--ok)':'var(--warn)'}">${i+1}.º</b>`:'—'; })()}</td></tr>`).join('')}</table>
+    <div class="small muted">“nosotros ✅” = cumplimos nuestra meta · “rival ✅” = el rival cumplió la suya · puntos SSTeam–rival según el reparto del juego.</div>`;
 }
 document.addEventListener('click',e=>{ const a=e.target.closest('[data-gowk]'); if(a){ e.preventDefault(); ui.minaWeek=a.dataset.gowk; renderMina(); renderPeriodInfo(); window.scrollTo({top:0}); } });
 const PHASE_COL={clasif:'#7cc4ff',r1:'#a78bfa',r2:'#f472b6',r3:'#fbbf24'};
@@ -2082,7 +2208,7 @@ function renderRaffle(){
           ${vicePool.length?'':'<div class="small" style="color:var(--warn);margin-top:8px">Nadie cumple los requisitos. Revisa los datos o quita alguna casilla.</div>'}
         </div>
         <div>
-          <div class="small" style="margin:8px 0"><b>🏆 Top de candidatos</b> <span class="muted">(por diamantes en Brumarina)</span></div>
+          <div class="row" style="margin:8px 0"><span class="small grow"><b>🏆 Top de candidatos</b> <span class="muted">(por diamantes en Brumarina)</span></span>${vicePool.length?'<button class="btn small" data-rtopimg="vice">⬇️ Imagen del top</button>':''}</div>
           ${vicePool.length?`<table class="vtop"><tr><th>#</th><th>Jugador</th><th class="c">💎</th><th class="c">vs prom.</th></tr>
             ${[...vicePool].sort((a,b)=>b.b-a.b).map((x,i)=>`<tr class="${viceDone&&cur.vice===x.m.id?'win':''}"><td class="pos">${i+1}</td><td>${dot(x.m)}<span class="pl" data-player="${x.m.id}">${esc(x.m.name)}</span>${viceDone&&cur.vice===x.m.id?' 🏆':''}</td><td class="c"><b>${x.b}</b></td><td class="c small" style="color:var(--ok)">+${nf(Math.round((x.b-st.bAvg)*10)/10)}</td></tr>`).join('')}</table>`:'<div class="small muted">—</div>'}
         </div>
@@ -2096,7 +2222,7 @@ function renderRaffle(){
         ${opt('gBrumaAvg','Solo arriba del promedio en Brumarina')}${opt('gMina','También Mina al 100%')}${opt('gExplo','También cuota de Exploración')}
       </div>
       ${opt('weighted','🎟️ Valorar la actividad: +1 boleto por Brumarina arriba del promedio, Mina al 100% y cuota de Exploración')}
-      <div class="small" style="margin:8px 0"><b>${gPool.length}</b> participante(s)${opts.weighted?` · ${gPool.reduce((t,x)=>t+x.t,0)} boletos`:''}:</div>
+      <div class="row" style="margin:8px 0"><span class="small grow"><b>${gPool.length}</b> participante(s)${opts.weighted?` · ${gPool.reduce((t,x)=>t+x.t,0)} boletos`:''}:</span>${gPool.length?'<button class="btn small" data-rtopimg="gloria">⬇️ Imagen del top</button>':''}</div>
       <div class="row" style="gap:6px">${gPool.map(x=>chip(x,opts.weighted?` <b style="color:var(--accent2)">×${x.t}</b>`:'')).join('')||'<span class="small muted">—</span>'}</div>
       <div id="rollGloria" class="roll">${gDone?cur.gloria.map((id,i)=>`<div>⭐ ${i+1}. ${dot(member(id))}${esc(rName(id))}</div>`).join(''):''}</div>
       <div class="row">${gDone?`<button class="btn sec small" data-rredo="gloria">↺ Rehacer este sorteo</button>`:`<button class="btn" data-rdraw="gloria" ${viceDone&&gPool.length?'':'disabled'}>🎲 Sortear 4 miembros de gloria</button>`}</div>
@@ -2119,12 +2245,90 @@ function renderRaffle(){
         :'<div class="small muted">Aún no hay sorteos guardados.</div>'}
     </div>`;
 }
+// ====== 🎡 Ruleta animada ======
+// Cada jugador es una rebanada (más grande si tiene más boletos). El ganador se decide ANTES con el
+// aleatorio seguro y la ruleta gira hasta caer en él, así la animación no cambia la probabilidad.
+let wheelFast=false;
+function drawWheel(g,R,pool,rot){
+  const tot=pool.reduce((t,x)=>t+x.t,0); let a=rot;
+  g.clearRect(0,0,R*2+20,R*2+20); g.save(); g.translate(R+10,R+10);
+  for(const x of pool){ const sw=x.t/tot*Math.PI*2;
+    g.beginPath(); g.moveTo(0,0); g.arc(0,0,R,a,a+sw); g.closePath(); g.fillStyle=mcol(x.m); g.fill(); g.strokeStyle='#071634'; g.lineWidth=2; g.stroke();
+    if(sw>0.06){ g.save(); g.rotate(a+sw/2); g.textAlign='right'; g.textBaseline='middle'; g.fillStyle='#06132b';
+      g.font=`700 ${Math.max(9,Math.min(15,sw*R*0.45))}px system-ui,sans-serif`; g.fillText(fitText(g,x.m.name,R*0.72),R-10,0); g.restore(); }
+    a+=sw; }
+  g.beginPath(); g.arc(0,0,R*0.16,0,Math.PI*2); g.fillStyle='#0d2a63'; g.fill(); g.strokeStyle='#ffd166'; g.lineWidth=3; g.stroke();
+  g.fillStyle='#ffd166'; g.font='700 20px system-ui'; g.textAlign='center'; g.textBaseline='middle'; g.fillText('🎲',0,1);
+  g.restore();
+}
+function spinWheel(pool,winnerId,title){
+  return new Promise(resolve=>{
+    let ov=document.getElementById('wheelModal');
+    if(!ov){ ov=document.createElement('div'); ov.id='wheelModal'; ov.className='modal on'; document.body.appendChild(ov); }
+    ov.className='modal on';
+    const R=Math.min(210,Math.floor((Math.min(window.innerWidth,520)-60)/2));
+    ov.innerHTML=`<div class="sheet" style="text-align:center;max-width:520px">
+      <h2 style="margin:0 0 6px">${esc(title)}</h2>
+      <div class="small muted">${pool.length} participante(s)</div>
+      <div style="position:relative;display:inline-block;margin-top:10px">
+        <div style="position:absolute;left:50%;top:-6px;transform:translateX(-50%);width:0;height:0;border-left:14px solid transparent;border-right:14px solid transparent;border-top:26px solid #ffd166;filter:drop-shadow(0 2px 3px rgba(0,0,0,.5));z-index:2"></div>
+        <canvas width="${R*2+20}" height="${R*2+20}" style="display:block"></canvas>
+      </div>
+      <div id="wheelWin" class="roll" style="min-height:40px">&nbsp;</div>
+      <div class="row" style="justify-content:center"><button class="btn sec small" id="wheelFast">⏩ Más rápido</button></div>
+    </div>`;
+    const cv=ov.querySelector('canvas'), g=cv.getContext('2d'), tot=pool.reduce((t,x)=>t+x.t,0);
+    // ángulo del centro del ganador (con un poco de azar dentro de su rebanada)
+    let acc=0; for(const x of pool){ const sw=x.t/tot*Math.PI*2; if(x.m.id===winnerId){ acc+=sw*(0.2+Math.random()*0.6); break; } acc+=sw; }
+    const pointer=-Math.PI/2, turns=6+randInt(3);
+    const target=pointer-acc+Math.PI*2*turns;
+    const start=Math.random()*Math.PI*2*0, dur=wheelFast?1600:5200, t0=performance.now();
+    ov.querySelector('#wheelFast').onclick=()=>{ wheelFast=true; };
+    const ease=t=>1-Math.pow(1-t,4);
+    const frame=now=>{ let k=Math.min(1,(now-t0)/(wheelFast?Math.min(dur,1600):dur)); const rot=start+(target-start)*ease(k);
+      drawWheel(g,R,pool,rot);
+      if(k<1) requestAnimationFrame(frame);
+      else { const w=pool.find(x=>x.m.id===winnerId);
+        ov.querySelector('#wheelWin').innerHTML=`🏆 ${dot(w.m)}${esc(w.m.name)}`;
+        setTimeout(()=>resolve(),wheelFast?700:1600); } };
+    drawWheel(g,R,pool,start); requestAnimationFrame(frame);
+  });
+}
+function closeWheel(){ const ov=document.getElementById('wheelModal'); if(ov) ov.remove(); wheelFast=false; }
+
 function rollAnimation(boxId,names,finalHtml,done){
   const box=document.getElementById(boxId); if(!box){ done(); return; }
   let i=0; const t0=Date.now(), dur=1800;
   const tick=()=>{ const el=Date.now()-t0; if(el>=dur){ box.innerHTML=finalHtml; done(); return; }
     box.innerHTML=`🎲 ${esc(names[randInt(names.length)])}`; i++; setTimeout(tick,60+el/18); };
   tick();
+}
+// Imagen del top de participantes de cada sorteo (ordenado por diamantes en Brumarina)
+function raffleTopImage(kind){
+  const r=rcfg(), st=raffleStatus(), fixed=new Set([...r.viceFixed,...r.gloriaFixed]), o=r.opts, cur=r.current||{};
+  let pool, winners;
+  if(kind==='vice'){ pool=vicePoolOf(st,fixed,o); winners=cur.vice?[cur.vice]:[]; }
+  else { const taken=new Set([...fixed,...(cur.vice?[cur.vice]:[])]);
+    pool=st.list.filter(x=>!taken.has(x.m.id)&&x.bActive&&(!o.gMina||x.mina!==false)&&(!o.gExplo||x.explo!==false)&&(!o.gBrumaAvg||x.bAbove)).map(x=>({...x,t:o.weighted?1+(x.bAbove?1:0)+(x.mina?1:0)+(x.explo?1:0):1}));
+    winners=cur.gloria||[]; }
+  pool=[...pool].sort((a,b)=>b.b-a.b||coreName(a.m.name).localeCompare(coreName(b.m.name)));
+  const req=kind==='vice'?['cuota de Brumarina ('+metaOf('bruma')+' 💎)',o.viceAvg&&'arriba del promedio',o.vMina&&'Mina al 100%',o.vExplo&&'cuota de Exploración']
+    :['activos en Brumarina',o.gBrumaAvg&&'arriba del promedio',o.gMina&&'Mina al 100%',o.gExplo&&'cuota de Exploración',o.weighted&&'boletos por actividad'];
+  const cols=[{h:'#',w:50},{h:'JUGADOR'},{h:'DIAMANTES',w:150,al:'c'},{h:'VS PROMEDIO',w:150,al:'c'}];
+  if(kind==='gloria'&&o.weighted) cols.push({h:'BOLETOS',w:120,al:'c'});
+  cols.push({h:'',w:170,al:'c'});
+  return drawSheet({
+    title:kind==='vice'?'Sorteo de vicelíder · candidatos':'Sorteo de miembros de gloria · participantes',
+    sub:`Requisitos: ${req.filter(Boolean).join(' · ')}`,
+    chips:[[`👥 ${pool.length} ${kind==='vice'?'candidatos':'participantes'}`,'#7cc4ff'],[`💎 Promedio: ${nf(Math.round(st.bAvg*10)/10)}`,'#cfe0ff'],
+      ...(winners.length?[[`🏆 ${kind==='vice'?'Ganador':'Ganadores'}: ${winners.map(rName).join(', ')}`,'#ffd166']]:[])],
+    cols,
+    rows:pool.map((x,i)=>{ const d=Math.round((x.b-st.bAvg)*10)/10, row=[{t:'pos',v:i+1},{t:'name',v:x.m.name,m:x.m},{t:'pill',v:nf(x.b),c:x.bAbove?'#2ecc8f':'#ffc048'},{t:'text',v:(d>=0?'+':'')+nf(d),c:d>=0?'#2ecc8f':'#ffc048'}];
+      if(kind==='gloria'&&o.weighted) row.push({t:'text',v:'×'+x.t,c:'#7cc4ff'});
+      row.push(winners.includes(x.m.id)?{t:'pill',v:'🏆 ganador',c:'#ffd166'}:{t:'text',v:''}); return row; }),
+    legend:[['#2ecc8f','arriba del promedio'],['#ffc048','debajo del promedio'],['#ffd166','ganador']],
+    note:'Fijos fuera del sorteo: '+[...r.viceFixed,...r.gloriaFixed].map(rName).join(', ')+'. Sorteo aleatorio, uno a la vez.'
+  });
 }
 function raffleText(){ const r=rcfg(), c=r.current;
   return `🎲 *Sorteo semanal SSTeam*\n\n👑 *Vicelíderes*\n${r.viceFixed.map(id=>'• '+rName(id)+' (fijo)').join('\n')}\n• ${rName(c.vice)} 🎉\n\n⭐ *Miembros de gloria*\n${r.gloriaFixed.map(id=>'• '+rName(id)+' (fijo)').join('\n')}\n${c.gloria.map(id=>'• '+rName(id)+' 🎉').join('\n')}\n\n¡Felicidades! Reclamen su premio 🎁`; }
@@ -2147,13 +2351,15 @@ document.addEventListener('click',e=>{
     if(d.dataset.rdraw==='vice'){
       const pool=vicePoolOf(st,fixed,o); if(!pool.length) return;
       const w=pool[randInt(pool.length)];
-      rollAnimation('rollVice',pool.map(x=>x.m.name),`🏆 ${dot(w.m)}${esc(w.m.name)}`,()=>{ r.current.vice=w.m.id; r.current.ts=Date.now(); r.current.vicePool=pool.map(x=>x.m.id); save(); renderRaffle(); toast('🎉 '+w.m.name); });
+      spinWheel(pool.map(x=>({...x,t:1})),w.m.id,'🎡 Sorteo de vicelíder').then(()=>{ closeWheel(); r.current.vice=w.m.id; r.current.ts=Date.now(); r.current.vicePool=pool.map(x=>x.m.id); save(); renderRaffle(); toast('🎉 '+w.m.name); });
     } else {
       const taken=new Set([...fixed,r.current.vice]);
       let pool=st.list.filter(x=>!taken.has(x.m.id)&&x.bActive&&(!o.gMina||x.mina!==false)&&(!o.gExplo||x.explo!==false)&&(!o.gBrumaAvg||x.bAbove)).map(x=>({...x,t:o.weighted?1+(x.bAbove?1:0)+(x.mina?1:0)+(x.explo?1:0):1}));
-      const wins=[]; const poolNames=pool.map(x=>x.m.name);
-      while(wins.length<4&&pool.length){ const w=weightedPick(pool); wins.push(w.m.id); pool=pool.filter(x=>x.m.id!==w.m.id); }
-      rollAnimation('rollGloria',poolNames,wins.map((id,i)=>`<div>⭐ ${i+1}. ${dot(member(id))}${esc(rName(id))}</div>`).join(''),()=>{ r.current.gloria=wins; save(); renderRaffle(); toast('🎉 ¡Listo el sorteo de gloria!'); });
+      (async()=>{ const wins=[];
+        while(wins.length<4&&pool.length){ const w=weightedPick(pool);
+          await spinWheel(pool,w.m.id,`🎡 Miembro de gloria ${wins.length+1} de ${Math.min(4,wins.length+pool.length)}`);
+          wins.push(w.m.id); pool=pool.filter(x=>x.m.id!==w.m.id); }
+        closeWheel(); r.current.gloria=wins; save(); renderRaffle(); toast('🎉 ¡Listo el sorteo de gloria!'); })();
     }
   }
   const rd=e.target.closest('[data-rredo]');
@@ -2161,6 +2367,7 @@ document.addEventListener('click',e=>{
     if(rd.dataset.rredo==='vice') r.current={}; else if(r.current) r.current.gloria=[]; save(); renderRaffle(); }
   if(e.target.closest('[data-rcopy]')) copy(raffleText());
   if(e.target.closest('[data-rimg]')) saveCanvas(raffleImage(),'sorteo');
+  const ti=e.target.closest('[data-rtopimg]'); if(ti) saveCanvas(raffleTopImage(ti.dataset.rtopimg),ti.dataset.rtopimg==='vice'?'top-vicelider':'top-gloria');
   if(e.target.closest('[data-rsave]')){ const r=rcfg(); r.history.push({...r.current}); r.current={}; save(); renderRaffle(); toast('Sorteo guardado en el historial ✅'); }
 });
 
