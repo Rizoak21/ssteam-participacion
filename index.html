@@ -343,7 +343,7 @@ body.viewer .cell{cursor:default}
       <button class="btn sec" id="exportJson">💾 Exportar respaldo</button>
       <button class="btn sec" id="viewAsClan">👀 Ver como el clan</button>
       <button class="btn sec" id="importJson">📂 Importar respaldo</button>
-      <input type="file" id="importFile" accept=".json,application/json" hidden>
+      <input type="file" id="importFile" hidden>
       <button class="btn danger" id="resetAll">Borrar todo</button>
     </div>
   </div>
@@ -1618,8 +1618,12 @@ document.getElementById('publishBtn').onclick=async()=>{
 document.getElementById('importJson').onclick=()=>document.getElementById('importFile').click();
 document.getElementById('importFile').onchange=async e=>{
   const f=e.target.files[0]; if(!f) return;
-  try{ const s=JSON.parse(await f.text()); if(!s.roster||!s.batches) throw 0; state=s; save(); renderAll(); toast('Respaldo importado'); }
-  catch(_){ toast('Ese archivo no es un respaldo válido'); }
+  try{ let s=JSON.parse((await f.text()).replace(/^\uFEFF/,''));
+    if(s&&s.state&&s.state.roster) s=s.state; // también acepta el datos.json de “Publicar para el clan”
+    if(!s||!Array.isArray(s.roster)||!Array.isArray(s.batches)) throw 0;
+    if(!confirm(`¿Reemplazar los datos de este dispositivo con el archivo “${f.name}”? (${s.roster.length} miembros, ${s.batches.length} capturas)`)){ e.target.value=''; return; }
+    state=s; state.config=state.config||{}; state.seeded=state.seeded||{}; save(); applyTheme(); applyLogo(); renderBatches(); renderAll(); toast('✅ Datos importados'); }
+  catch(_){ toast('❌ Ese archivo no es un respaldo ni un datos.json de la app'); }
   e.target.value='';
 };
 document.getElementById('resetAll').onclick=()=>{
