@@ -2514,8 +2514,8 @@ function renderHome(){
       const li=(id,tag)=>id&&member(id)?`<div>${dot(member(id))}<span class="pl" data-player="${id}">${esc(rName(id))}</span> <span class="small muted">${tag}</span></div>`:'';
       return `<div class="card" style="margin-top:12px;border-color:#ffd166"><div class="row"><h3 class="grow" style="margin:0">🎲 Ganadores del sorteo</h3><span class="small muted">Cargos vigentes hasta el <b>${fd(W.week.end)} 9 p.m.</b> (12 h antes del reinicio del domingo) · quedan ${fmtLeft(W.week.end-new Date())}</span></div>
         <div class="hero" style="margin-top:10px">
-          <div class="evc"><h3 style="font-size:16px">👑 Vicelíderes</h3>${r.viceFixed.map(id=>li(id,'')).join('')}${W.vice?li(W.vice,''):''}</div>
-          <div class="evc"><h3 style="font-size:16px">⭐ Miembros de gloria</h3>${r.gloriaFixed.map(id=>li(id,'')).join('')}${(W.gloria||[]).map(id=>li(id,'')).join('')}</div>
+          <div class="evc"><h3 style="font-size:16px">👑 Vicelíder</h3>${W.vice?li(W.vice,''):'<div class="small muted">—</div>'}</div>
+          <div class="evc"><h3 style="font-size:16px">⭐ Miembros de gloria</h3>${(W.gloria||[]).map(id=>li(id,'')).join('')||'<div class="small muted">—</div>'}</div>
         </div></div>`; })()}
     ${(()=>{ const rc=recognitions(); return rc?`<div class="card" style="margin-top:12px"><div class="row"><h3 class="grow" style="margin:0">🎖️ Reconocimientos · semana del ${fmtDate(rc.wk)}</h3><button class="btn small" data-reco-img>⬇️ Imagen</button></div><div style="margin-top:10px">${recoHtml(rc,true)}</div></div>`:''; })()}
     <div class="row" style="margin-top:12px">
@@ -2585,9 +2585,9 @@ function renderRaffle(){
     <div class="row"><h2 class="grow">🎲 Sorteo semanal</h2>${soundBtn()}</div>
     <div class="small muted">Datos usados: Mina de la semana del <b>${fmtDate(st.wk)}</b> (cámbiala en la pestaña Mina) · Exploración y Brumarina de la temporada actual · Promedio en Brumarina: <b>${st.hasB?nf(Math.round(st.bAvg*10)/10):'—'}</b> diamantes.</div>
     <div class="card">
-      <h3 style="margin-top:0">📌 Fijos (no entran a ningún sorteo)</h3>
-      <div class="row"><span class="small muted">Vicelíder fijo:</span>${sel('viceFixed',0)}</div>
-      <div class="row" style="margin-top:6px"><span class="small muted">Gloria fijos:</span>${sel('gloriaFixed',0)}${sel('gloriaFixed',1)}</div>
+      <h3 style="margin-top:0">📌 No entran al sorteo</h3>
+      <div class="row"><span class="small muted">Vicelíder:</span>${sel('viceFixed',0)}</div>
+      <div class="row" style="margin-top:6px"><span class="small muted">Gloria:</span>${sel('gloriaFixed',0)}${sel('gloriaFixed',1)}</div>
     </div>
     <div class="card">
       <h3 style="margin-top:0">🚫 No participan en los sorteos</h3>
@@ -2616,7 +2616,7 @@ function renderRaffle(){
 
     <div class="card" style="border-color:${gDone?'var(--ok)':'var(--accent)'}">
       <div class="row"><h3 class="grow" style="margin:0">2️⃣ Miembros de gloria <span class="muted small">(4 lugares)</span></h3></div>
-      <div class="small muted" style="margin:6px 0">Base: <b>Brumarina</b> · entran todos los activos (más de 0 💎), menos los fijos y el vicelíder ganador.${viceDone?'':' Si lo sorteas antes que al vicelíder, los ganadores de aquí ya no entran a ese sorteo.'}</div>
+      <div class="small muted" style="margin:6px 0">Base: <b>Brumarina</b> · entran todos los activos (más de 0 💎), menos los que no entran al sorteo y el vicelíder ganador.${viceDone?'':' Si lo sorteas antes que al vicelíder, los ganadores de aquí ya no entran a ese sorteo.'}</div>
       <div class="row" style="gap:14px">
         ${opt('gBrumaAvg','Solo arriba del promedio en Brumarina')}${opt('gMina','También Mina al 100%')}${opt('gExplo','También cuota de Exploración')}
       </div>
