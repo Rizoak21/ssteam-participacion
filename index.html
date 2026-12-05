@@ -1768,6 +1768,7 @@ document.getElementById('addMember').onclick=()=>{
   state.roster.push({id:uid(),name:n,aliases:[]}); i.value=''; save(); renderAll(); toast('Miembro agregado');
 };
 document.getElementById('exportJson').onclick=()=>{
+  if(VIEWER){ toast('👀 Modo vista: solo el administrador puede hacer respaldos'); return; }
   const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(state,null,1)],{type:'application/json'}));
   a.download=`respaldo-participacion-${stamp()}.json`; a.click();
   state.lastBackup=Date.now(); save(); toast('Respaldo descargado ✅');
@@ -1780,6 +1781,7 @@ function publishData(){
   return JSON.stringify({publishedAt:Date.now(),state:s});
 }
 document.getElementById('publishBtn').onclick=async()=>{
+  if(VIEWER){ toast('👀 Modo vista: solo el administrador puede publicar'); return; }
   const txt=publishData(), blob=new Blob([txt],{type:'application/json'});
   if(window.showSaveFilePicker){
     try{ const h=await showSaveFilePicker({suggestedName:'datos.json',types:[{description:'Datos del clan',accept:{'application/json':['.json']}}]});
@@ -2501,7 +2503,7 @@ function renderHome(){
   { const ina=state.roster.map(m=>({m,n:streakInfo(m.id).inactive})).filter(x=>x.n>=2).sort((a,b)=>b.n-a.n);
     if(ina.length) alerts.push(`<div class="alert bad">🚨 <b>Inactivos 2+ semanas en la Mina (${ina.length}):</b> ${ina.map(x=>`<span class="pl" data-player="${x.m.id}">${esc(x.m.name)}</span> <span class="small muted">(${x.n} sem)</span>`).join(', ')}</div>`); }
   const lb=state.lastBackup, dd=lb?Math.floor((Date.now()-lb)/864e5):null;
-  if(state.batches.length&&(lb==null||dd>=3)) alerts.push(`<div class="alert info">💾 ${lb==null?'Aún no has hecho un respaldo.':`Tu último respaldo fue hace ${dd} días.`} <button class="btn small" data-go="miembros" style="margin-left:6px">Hacer respaldo</button></div>`);
+  if(!VIEWER&&state.batches.length&&(lb==null||dd>=3)) alerts.push(`<div class="alert info">💾 ${lb==null?'Aún no has hecho un respaldo.':`Tu último respaldo fue hace ${dd} días.`} <button class="btn small" data-go="miembros" style="margin-left:6px">Hacer respaldo</button></div>`);
   document.getElementById('s-inicio').innerHTML=`
     <h2>🏠 Resumen del clan</h2>
     <div class="small muted" style="margin-bottom:8px">${fmtWhen(now)} · ${N} miembros · Toca un nombre para ver su ficha.</div>
@@ -2855,7 +2857,7 @@ let autoBk=false;
 document.addEventListener('pointerdown',()=>{
   if(autoBk||VIEWER) return; autoBk=true;
   const real=state.batches.some(b=>!String(b.sig||'').startsWith('seed|')), lb=state.lastBackup;
-  if(real&&(!lb||Date.now()-lb>7*864e5)) setTimeout(()=>{ document.getElementById('exportJson').click(); toast('💾 Respaldo semanal automático descargado'); },300);
+  if(real&&!VIEWER&&IS_OWNER&&(!lb||Date.now()-lb>7*864e5)) setTimeout(()=>{ if(VIEWER) return; document.getElementById('exportJson').click(); toast('💾 Respaldo semanal automático descargado'); },300);
 },true);
 // ---- App instalable (PWA) ----
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(()=>{});
