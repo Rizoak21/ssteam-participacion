@@ -182,7 +182,10 @@ nav button .ns{display:none}
 .reco-w{font-weight:700;font-size:16px;margin-top:6px}
 .reco-v{font-family:var(--serif);color:var(--ok);font-weight:700;margin-bottom:4px}
 .streak{font-size:12px;color:#ff9f43;font-weight:700;margin-left:4px;white-space:nowrap}
-body.viewer nav [data-s="subir"],body.viewer nav [data-s="miembros"],body.viewer .danger,body.viewer [data-owner]{display:none!important}
+body.viewer nav [data-s="subir"],body.viewer nav [data-s="miembros"],body.viewer nav [data-s="sorteo"],body.viewer .danger,body.viewer [data-owner],
+body.viewer [data-a="img"],body.viewer [data-a="copy"],body.viewer [data-a="newSeason"],body.viewer [data-copy-msg],body.viewer [data-copy-player],
+body.viewer [data-reco-img],body.viewer [data-rimg],body.viewer [data-rtopimg],body.viewer [data-rvsave],body.viewer #dlRank,body.viewer #minaCopy,body.viewer #minaImg{display:none!important}
+body.viewer main input:disabled,body.viewer main select:disabled{opacity:.75;cursor:default}
 body.viewer .cell{cursor:default}
 #viewerBar:empty{display:none}
 .vbar{margin-top:10px;padding:8px 12px;border-radius:12px;background:rgba(124,196,255,.12);border:1px solid var(--line);display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13px}
@@ -2604,7 +2607,9 @@ function renderCurrent(){
   else if(s==='sorteo') renderRaffle();
 }
 function renderAll(){ renderPeriodInfo(); renderCurrent(); }
+const VIEW_ONLY_HIDE=['subir','miembros','sorteo'];
 function go(sec){
+  if(VIEWER&&VIEW_ONLY_HIDE.includes(sec)) sec='inicio';
   ui.section=sec;
   document.querySelectorAll('#nav button').forEach(x=>x.classList.toggle('on',x.dataset.s===sec));
   document.querySelectorAll('main section').forEach(s=>s.classList.toggle('on',s.id==='s-'+sec));
@@ -2646,7 +2651,14 @@ document.addEventListener('click',async e=>{
     const pub=await r.json(); if(!pub||!pub.state||!pub.state.roster) return;
     VIEWER=true; state=pub.state; document.body.classList.add('viewer');
     try{ const t=localStorage.getItem('sst-theme'); if(t) state.config.theme=t; }catch(_){}
-    applyTheme(); applyLogo(); viewerBar(pub.publishedAt); renderAll();
+    applyTheme(); applyLogo(); viewerBar(pub.publishedAt);
+    // Solo informativo: bloquea todo lo que edita (solo quedan buscador y filtros de vista)
+    const KEEP='[data-search],#rankOnlyLow,[data-rank-ev],select[data-a="season"]';
+    const lock=()=>document.querySelectorAll('main input,main select,main textarea').forEach(el=>{ if(!el.matches(KEEP)&&!el.disabled) el.disabled=true; });
+    new MutationObserver(lock).observe(document.querySelector('main'),{childList:true,subtree:true});
+    ['change','input'].forEach(t=>document.addEventListener(t,e=>{ if(VIEWER&&e.target.closest&&e.target.closest('main')&&!e.target.matches(KEEP)) e.stopImmediatePropagation(); },true));
+    if(VIEW_ONLY_HIDE.includes(ui.section)) go('inicio'); else renderAll();
+    lock();
   }catch(e){}
 })();
 // ---- Respaldo semanal automático (solo el administrador) ----
