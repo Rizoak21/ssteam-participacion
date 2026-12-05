@@ -2220,7 +2220,7 @@ function renderRaffle(){
   const chip=(x,extra='')=>`<span class="tag" style="font-size:12px">${dot(x.m)}${esc(x.m.name)}${extra}</span>`;
   const viceDone=!!cur.vice, gDone=(cur.gloria||[]).length>0;
   sec.innerHTML=`
-    <h2>🎲 Sorteo semanal</h2>
+    <div class="row"><h2 class="grow">🎲 Sorteo semanal</h2>${soundBtn()}</div>
     <div class="small muted">Datos usados: Mina de la semana del <b>${fmtDate(st.wk)}</b> (cámbiala en la pestaña Mina) · Exploración y Brumarina de la temporada actual · Promedio en Brumarina: <b>${st.hasB?nf(Math.round(st.bAvg*10)/10):'—'}</b> diamantes.</div>
     <div class="card">
       <h3 style="margin-top:0">📌 Fijos (no entran a ningún sorteo)</h3>
@@ -2281,6 +2281,21 @@ function renderRaffle(){
 // Cada jugador es una rebanada (más grande si tiene más boletos). El ganador se decide ANTES con el
 // aleatorio seguro y la ruleta gira hasta caer en él, así la animación no cambia la probabilidad.
 let wheelFast=false;
+// ---- Sonido (generado por el navegador, sin archivos) ----
+let actx=null;
+function soundOn(){ return state.config.sound!==false; }
+function audio(){ if(!actx){ const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return null; actx=new AC(); } if(actx.state==='suspended') actx.resume(); return actx; }
+function beep(freq,dur,type='triangle',vol=0.12,when=0){
+  if(!soundOn()) return; const a=audio(); if(!a) return; const t=a.currentTime+when;
+  const o=a.createOscillator(), g=a.createGain(); o.type=type; o.frequency.setValueAtTime(freq,t);
+  g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(vol,t+0.005); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  o.connect(g).connect(a.destination); o.start(t); o.stop(t+dur+0.02);
+}
+let lastTick=0;
+function tick(){ const n=performance.now(); if(n-lastTick<28) return; lastTick=n; beep(1400+Math.random()*200,0.035,'square',0.05); }
+function fanfare(){ [[523,0],[659,0.12],[784,0.24],[1047,0.36],[784,0.52],[1047,0.62]].forEach(([f,w],i)=>beep(f,i>=4?0.35:0.16,'triangle',0.14,w)); }
+function soundBtn(){ return `<button class="btn sec small" data-sound>${soundOn()?'🔊 Sonido':'🔇 Sin sonido'}</button>`; }
+document.addEventListener('click',e=>{ const b=e.target.closest('[data-sound]'); if(!b) return; state.config.sound=!soundOn(); save(); document.querySelectorAll('[data-sound]').forEach(x=>x.outerHTML=soundBtn()); if(soundOn()) beep(880,0.12); });
 function drawWheel(g,R,pool,rot){
   const tot=pool.reduce((t,x)=>t+x.t,0); let a=rot;
   g.clearRect(0,0,R*2+20,R*2+20); g.save(); g.translate(R+10,R+10);
@@ -2307,7 +2322,7 @@ function spinWheel(pool,winnerId,title){
         <canvas width="${R*2+20}" height="${R*2+20}" style="display:block"></canvas>
       </div>
       <div id="wheelWin" class="roll" style="min-height:40px">&nbsp;</div>
-      <div class="row" style="justify-content:center"><button class="btn sec small" id="wheelFast">⏩ Más rápido</button></div>
+      <div class="row" style="justify-content:center"><button class="btn sec small" id="wheelFast">⏩ Más rápido</button>${soundBtn()}</div>
     </div>`;
     const cv=ov.querySelector('canvas'), g=cv.getContext('2d'), tot=pool.reduce((t,x)=>t+x.t,0);
     // ángulo del centro del ganador (con un poco de azar dentro de su rebanada)
@@ -2317,11 +2332,16 @@ function spinWheel(pool,winnerId,title){
     const start=Math.random()*Math.PI*2*0, dur=wheelFast?1600:5200, t0=performance.now();
     ov.querySelector('#wheelFast').onclick=()=>{ wheelFast=true; };
     const ease=t=>1-Math.pow(1-t,4);
+    // rebanada que está bajo la flecha, para sonar un "tic" cada vez que cambia
+    const bounds=[]; { let a=0; for(const x of pool){ a+=x.t/tot*Math.PI*2; bounds.push(a); } }
+    const under=rot=>{ const TAU=Math.PI*2; let a=((pointer-rot)%TAU+TAU)%TAU; return bounds.findIndex(b=>a<b); };
+    let lastSeg=under(start); audio();
     const frame=now=>{ let k=Math.min(1,(now-t0)/(wheelFast?Math.min(dur,1600):dur)); const rot=start+(target-start)*ease(k);
       drawWheel(g,R,pool,rot);
+      const seg=under(rot); if(seg!==lastSeg){ lastSeg=seg; tick(); }
       if(k<1) requestAnimationFrame(frame);
       else { const w=pool.find(x=>x.m.id===winnerId);
-        ov.querySelector('#wheelWin').innerHTML=`🏆 ${dot(w.m)}${esc(w.m.name)}`;
+        ov.querySelector('#wheelWin').innerHTML=`🏆 ${dot(w.m)}${esc(w.m.name)}`; fanfare();
         setTimeout(()=>resolve(),wheelFast?700:1600); } };
     drawWheel(g,R,pool,start); requestAnimationFrame(frame);
   });
