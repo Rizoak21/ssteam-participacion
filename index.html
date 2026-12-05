@@ -2509,6 +2509,14 @@ function renderHome(){
     <div class="small muted" style="margin-bottom:8px">${fmtWhen(now)} · ${N} miembros · Toca un nombre para ver su ficha.</div>
     ${alerts.join('')}
     <div class="hero">${cards.join('')}</div>
+    ${(()=>{ const W=currentRaffleWinners(); if(!W) return '';
+      const fd=d=>d.toLocaleDateString('es-MX',{weekday:'short',day:'numeric',month:'short'}), r=W.r;
+      const li=(id,tag)=>id&&member(id)?`<div>${dot(member(id))}<span class="pl" data-player="${id}">${esc(rName(id))}</span> <span class="small muted">${tag}</span></div>`:'';
+      return `<div class="card" style="margin-top:12px;border-color:#ffd166"><div class="row"><h3 class="grow" style="margin:0">🎲 Ganadores del sorteo</h3><span class="small muted">Cargos vigentes hasta el <b>${fd(W.week.end)} 9 p.m.</b> (12 h antes del reinicio del domingo) · quedan ${fmtLeft(W.week.end-new Date())}</span></div>
+        <div class="hero" style="margin-top:10px">
+          <div class="evc"><h3 style="font-size:16px">👑 Vicelíderes</h3>${r.viceFixed.map(id=>li(id,'')).join('')}${W.vice?li(W.vice,''):''}</div>
+          <div class="evc"><h3 style="font-size:16px">⭐ Miembros de gloria</h3>${r.gloriaFixed.map(id=>li(id,'')).join('')}${(W.gloria||[]).map(id=>li(id,'')).join('')}</div>
+        </div></div>`; })()}
     ${(()=>{ const rc=recognitions(); return rc?`<div class="card" style="margin-top:12px"><div class="row"><h3 class="grow" style="margin:0">🎖️ Reconocimientos · semana del ${fmtDate(rc.wk)}</h3><button class="btn small" data-reco-img>⬇️ Imagen</button></div><div style="margin-top:10px">${recoHtml(rc,true)}</div></div>`:''; })()}
     <div class="row" style="margin-top:12px">
       <button class="btn" data-go="subir">📤 Subir capturas</button>
@@ -2551,6 +2559,13 @@ function raffleStatus(){
 }
 // quien ya ganó gloria (si se sorteó primero) no entra al de vicelíder: nadie gana doble
 function vicePoolOf(st,fixed,o){ const gw=new Set(((state.raffle||{}).current||{}).gloria||[]); return st.list.filter(x=>!fixed.has(x.m.id)&&!gw.has(x.m.id)&&x.bruma===true&&(!o.viceAvg||x.bAbove)&&(!o.vMina||x.mina!==false)&&(!o.vExplo||x.explo!==false)); }
+// El juego reinicia los cargos el domingo 9 a.m.; el líder los quita 12 h antes (sábado 9 p.m.).
+// Por eso cada "semana de cargos" va de sábado 9 p.m. a sábado 9 p.m.: lo sorteado después de esa hora cuenta para la siguiente.
+function raffleWeek(d){ const t=new Date(d); const s=new Date(t.getFullYear(),t.getMonth(),t.getDate(),21,0,0,0); s.setDate(s.getDate()-((s.getDay()+1)%7)); if(s>t) s.setDate(s.getDate()-7);
+  const e=new Date(s); e.setDate(e.getDate()+7); return {start:s,end:e}; }
+function currentRaffleWinners(){ const r=rcfg(), w=raffleWeek(new Date());
+  const all=[...(r.history||[]), ...(r.current&&(r.current.vice||(r.current.gloria||[]).length)?[{...r.current,ts:r.current.ts||Date.now()}]:[])].filter(h=>h.ts>=w.start.getTime()&&h.ts<w.end.getTime());
+  return all.length?{...all.sort((a,b)=>a.ts-b.ts)[all.length-1],week:w,r}:null; }
 function rName(id){ return (member(id)||{}).name||'—'; }
 function renderRaffle(){
   const sec=document.getElementById('s-sorteo'), r=rcfg(), st=raffleStatus(), cur=r.current||{};
@@ -2626,8 +2641,8 @@ function renderRaffle(){
     ${viceDone&&gDone?`<div class="card" style="border-color:#ffd166">
       <h3 style="margin-top:0">🏅 Resultado de la semana</h3>
       <div class="hero">
-        <div class="evc"><h3 style="font-size:16px">👑 Vicelíderes</h3>${r.viceFixed.map(id=>`<div>${dot(member(id))}${esc(rName(id))} <span class="muted small">(fijo)</span></div>`).join('')}<div>${dot(member(cur.vice))}<b>${esc(rName(cur.vice))}</b> <span class="small" style="color:#ffd166">(sorteo)</span></div></div>
-        <div class="evc"><h3 style="font-size:16px">⭐ Miembros de gloria</h3>${r.gloriaFixed.map(id=>`<div>${dot(member(id))}${esc(rName(id))} <span class="muted small">(fijo)</span></div>`).join('')}${cur.gloria.map(id=>`<div>${dot(member(id))}<b>${esc(rName(id))}</b> <span class="small" style="color:#ffd166">(sorteo)</span></div>`).join('')}</div>
+        <div class="evc"><h3 style="font-size:16px">👑 Vicelíderes</h3>${[...r.viceFixed,cur.vice].map(id=>`<div>${dot(member(id))}<b>${esc(rName(id))}</b></div>`).join('')}</div>
+        <div class="evc"><h3 style="font-size:16px">⭐ Miembros de gloria</h3>${[...r.gloriaFixed,...cur.gloria].map(id=>`<div>${dot(member(id))}<b>${esc(rName(id))}</b></div>`).join('')}</div>
       </div>
       <div class="row" style="margin-top:10px"><button class="btn" data-rcopy>📋 Copiar mensaje</button><button class="btn" data-rimg>⬇️ Descargar imagen</button><button class="btn sec" data-rsave>✅ Guardar y empezar uno nuevo</button></div>
     </div>`:''}
@@ -2753,19 +2768,18 @@ function raffleTopImage(kind){
       if(kind==='gloria'&&o.weighted) row.push({t:'text',v:'×'+x.t,c:'#7cc4ff'});
       row.push(winners.includes(x.m.id)?{t:'pill',v:'🏆 ganador',c:'#ffd166'}:{t:'text',v:''}); return row; }),
     legend:[['#2ecc8f','arriba del promedio'],['#ffc048','debajo del promedio'],['#ffd166','ganador']],
-    note:'Fijos fuera del sorteo: '+[...r.viceFixed,...r.gloriaFixed].map(rName).join(', ')+((r.excluded||[]).length?' · No participan: '+r.excluded.map(rName).join(', '):'')+'. Sorteo aleatorio, uno a la vez.'
+    note:'Sorteo aleatorio, uno a la vez.'
   });
 }
 function raffleText(){ const r=rcfg(), c=r.current;
-  return `🎲 *Sorteo semanal SSTeam*\n\n👑 *Vicelíderes*\n${r.viceFixed.map(id=>'• '+rName(id)+' (fijo)').join('\n')}\n• ${rName(c.vice)} 🎉\n\n⭐ *Miembros de gloria*\n${r.gloriaFixed.map(id=>'• '+rName(id)+' (fijo)').join('\n')}\n${c.gloria.map(id=>'• '+rName(id)+' 🎉').join('\n')}\n\n¡Felicidades! Reclamen su premio 🎁`; }
+  return `🎲 *Sorteo semanal SSTeam*\n\n👑 *Vicelíderes*\n${[...r.viceFixed,c.vice].map(id=>'• '+rName(id)).join('\n')}\n\n⭐ *Miembros de gloria*\n${[...r.gloriaFixed,...c.gloria].map(id=>'• '+rName(id)).join('\n')}\n\n¡Felicidades! Reclamen su premio 🎁`; }
 function raffleImage(){ const r=rcfg(), c=r.current;
-  const rows=[...r.viceFixed.map(id=>['👑 Vicelíder',id,'fijo']),['👑 Vicelíder',c.vice,'sorteo'],...r.gloriaFixed.map(id=>['⭐ Gloria',id,'fijo']),...c.gloria.map(id=>['⭐ Gloria',id,'sorteo'])];
+  const rows=[...[...r.viceFixed,c.vice].map(id=>['👑 Vicelíder',id]),...[...r.gloriaFixed,...c.gloria].map(id=>['⭐ Gloria',id])];
   return drawSheet({title:'Sorteo semanal',sub:`Vicelíder y miembros de gloria · semana del ${fmtDate(ui.minaWeek)}`,
     chips:[['🎉 ¡Felicidades a los ganadores!','#ffd166']],
-    cols:[{h:'#',w:50},{h:'CARGO',w:240},{h:'JUGADOR'},{h:'',w:180,al:'c'}],
-    rows:rows.map((x,i)=>[{t:'pos',v:i+1},{t:'text',v:x[0],c:'#cfe0ff'},{t:'name',v:rName(x[1]),m:member(x[1])},{t:'pill',v:x[2]==='fijo'?'fijo':'🎲 sorteo',c:x[2]==='fijo'?'#7cc4ff':'#ffd166'}]),
-    legend:[['#7cc4ff','lugar fijo'],['#ffd166','ganado en el sorteo']],
-    note:'Base Brumarina. Vicelíder: cumple su cuota y arriba del promedio. Gloria: activos en Brumarina. Sorteo aleatorio, uno a la vez.'}); }
+    cols:[{h:'#',w:50},{h:'CARGO',w:260},{h:'JUGADOR'}],
+    rows:rows.map((x,i)=>[{t:'pos',v:i+1},{t:'text',v:x[0],c:'#cfe0ff'},{t:'name',v:rName(x[1]),m:member(x[1])}]),
+    note:'¡Felicidades! Reclamen su premio 🎁'}); }
 document.addEventListener('change',e=>{
   if(e.target.matches('[data-ropt]')){ rcfg().opts[e.target.dataset.ropt]=e.target.checked; save(); renderRaffle(); }
   if(e.target.matches('[data-rexadd]')&&e.target.value){ const r=rcfg(); r.excluded=[...(r.excluded||[]),e.target.value]; save(); renderRaffle(); return; }
@@ -2787,7 +2801,7 @@ document.addEventListener('click',e=>{
         while(wins.length<4&&pool.length){ const w=weightedPick(pool);
           await spinWheel(pool,w.m.id,`🎡 Miembro de gloria ${wins.length+1} de ${Math.min(4,wins.length+pool.length)}`);
           wins.push(w.m.id); pool=pool.filter(x=>x.m.id!==w.m.id); }
-        closeWheel(); r.current.gloria=wins; save(); renderRaffle(); toast('🎉 ¡Listo el sorteo de gloria!'); })();
+        closeWheel(); r.current.gloria=wins; r.current.ts=r.current.ts||Date.now(); save(); renderRaffle(); toast('🎉 ¡Listo el sorteo de gloria!'); })();
     }
   }
   const one=e.target.closest('[data-rone]');
