@@ -1,0 +1,2035 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SSTeam · Participación del clan</title>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<style>
+:root{
+  --bg:#07142b; --bg2:#0d2147; --panel:#11295a; --panel2:#163472; --line:#24498f;
+  --txt:#e8f0ff; --muted:#9fb6e0; --accent:#3d8bff; --accent2:#7cc4ff;
+  --ok:#2ecc8f; --warn:#ffc048; --bad:#ff5d6c; --none:#6f84ad;
+  --serif: Cambria, "Cambria Math", Georgia, "Times New Roman", serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:linear-gradient(180deg,var(--bg) 0%,#0a1c3d 100%) fixed;color:var(--txt);
+  font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh}
+header{padding:16px 16px 0;max-width:1000px;margin:0 auto}
+h1{font-family:var(--serif);font-size:26px;margin:0;letter-spacing:.3px}
+h1 span{color:var(--accent2)}
+.sub{color:var(--muted);font-size:13px;margin-top:2px}
+nav{display:flex;gap:6px;overflow-x:auto;padding:12px 16px;max-width:1000px;margin:0 auto;position:sticky;top:0;
+  background:rgba(7,20,43,.92);backdrop-filter:blur(6px);z-index:5}
+nav button{flex:0 0 auto;border:1px solid var(--line);background:var(--bg2);color:var(--muted);padding:8px 13px;border-radius:999px;font-weight:600;cursor:pointer;font-size:14px}
+nav button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+main{max-width:1000px;margin:0 auto;padding:4px 16px 60px}
+section{display:none} section.on{display:block}
+h2{font-family:var(--serif);font-size:21px;margin:12px 0 8px}
+h3{font-family:var(--serif);font-size:17px;margin:14px 0 6px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.grow{flex:1}
+.btn{border:0;background:var(--accent);color:#fff;font-weight:700;padding:9px 14px;border-radius:10px;cursor:pointer;font-size:14px}
+.btn.sec{background:var(--panel2);border:1px solid var(--line);color:var(--txt)}
+.btn.small{padding:5px 9px;font-size:12px;border-radius:8px}
+.btn.danger{background:#7a2333}
+.btn:disabled{opacity:.5;cursor:default}
+input,select{background:var(--bg2);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-size:14px}
+input[type=number]{width:80px}
+.muted{color:var(--muted)} .small{font-size:12px}
+.drop{border:2px dashed var(--accent);border-radius:14px;padding:26px 14px;text-align:center;background:rgba(61,139,255,.08);cursor:pointer}
+.drop.hover{background:rgba(61,139,255,.2)}
+.drop b{font-family:var(--serif);font-size:18px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:var(--bg2);color:var(--muted);padding:6px 11px;border-radius:999px;cursor:pointer;font-size:13px;font-weight:600}
+.chip.on{background:var(--accent2);color:#06203f;border-color:var(--accent2)}
+.chip .now{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ok);margin-left:5px;vertical-align:middle}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:7px 6px;border-bottom:1px solid rgba(36,73,143,.6);text-align:left}
+th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.4px}
+td.c,th.c{text-align:center}
+.cell{display:inline-block;min-width:46px;padding:3px 6px;border-radius:7px;font-weight:700;font-size:13px;cursor:pointer;text-align:center}
+.s-ok{background:rgba(46,204,143,.18);color:var(--ok)}
+.s-mid{background:rgba(255,192,72,.18);color:var(--warn)}
+.s-bad{background:rgba(255,93,108,.18);color:var(--bad)}
+.s-none{background:rgba(111,132,173,.15);color:var(--none)}
+.s-man{outline:1px dashed var(--accent2)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
+.stat{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:10px}
+.stat b{display:block;font-size:22px;font-family:var(--serif)}
+.miss{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.miss span{background:rgba(255,93,108,.14);border:1px solid rgba(255,93,108,.4);color:#ffc2c8;padding:3px 9px;border-radius:999px;font-size:13px}
+.miss span.unseen{background:rgba(111,132,173,.14);border-color:rgba(111,132,173,.45);color:#c6d3ee}
+.batch{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0}
+.batch.err{border-color:var(--bad)}
+.batch .head{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.batch .head>img{width:54px;height:80px;object-fit:cover;border-radius:6px;border:1px solid var(--line)}
+.batch table td{padding:4px}
+.batch select{max-width:190px;font-size:13px;padding:5px}
+.batch input[type=number]{width:72px;padding:5px}
+tr.unm td{background:rgba(255,192,72,.08)}
+.rowimg{height:36px;max-width:260px;border-radius:5px;display:block}
+.review.split{display:grid;grid-template-columns:minmax(0,42%) 1fr;gap:12px;align-items:start}
+.fullimg{position:sticky;top:64px;max-height:calc(100vh - 80px);overflow:auto;border:1px solid var(--line);border-radius:10px}
+.fullimg img{width:100%;display:block}
+@media (max-width:700px){ .review.split{grid-template-columns:1fr} .fullimg{position:static;max-height:60vh} .rowimg{max-width:110px;height:26px} .batch select{max-width:130px} .batch input[type=number]{width:60px} }
+.batch.mini{padding:7px 10px;border-color:rgba(46,204,143,.45)}
+.batch .head>img.minithumb{width:30px;height:44px;object-fit:cover;border-radius:4px;border:1px solid var(--line)}
+input.doubt{border:2px solid #ff9f43;background:rgba(255,159,67,.15)}
+.ocr{font-family:ui-monospace,monospace;font-size:11px;color:var(--muted);max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prog{height:8px;background:var(--bg2);border-radius:99px;overflow:hidden;border:1px solid var(--line)}
+.prog i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));width:0;transition:width .3s}
+.tag{font-size:11px;padding:2px 7px;border-radius:99px;background:var(--panel2);border:1px solid var(--line);color:var(--accent2);font-weight:700}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--accent);color:#fff;padding:10px 16px;border-radius:10px;font-weight:600;opacity:0;transition:opacity .3s;pointer-events:none;z-index:20}
+.toast.on{opacity:1}
+.member-row td input{width:100%}
+.bar{height:8px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;min-width:60px}
+.bar i{display:block;height:100%}
+/* Tarjeta para exportar */
+#rankCard{background:linear-gradient(180deg,#0b2150,#071634);padding:22px;border-radius:16px;border:1px solid #2b5bb5;max-width:760px;margin:0 auto;color:#e8f0ff}
+#rankCard h2{margin:0;font-size:24px}
+#rankCard table{font-size:14px}
+#rankCard td{padding:6px 5px}
+.pos{font-family:var(--serif);font-weight:700;color:var(--accent2);width:30px}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:8px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:middle}
+nav button{display:inline-flex;align-items:center;gap:6px}
+@media (max-width:700px){
+  nav{position:fixed;top:auto;bottom:0;left:0;right:0;max-width:none;justify-content:space-around;gap:2px;
+      padding:6px 4px calc(6px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:rgba(7,20,43,.97)}
+  nav button{flex:1;flex-direction:column;gap:1px;border:0;background:none;padding:5px 1px;font-size:10px;border-radius:10px;min-width:0}
+  nav button .ni{font-size:19px} nav button.on{background:var(--panel2);color:#fff;border:0}
+  main{padding-bottom:96px} .toast{bottom:84px}
+}
+/* Resumen */
+.hero{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
+.evc{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.evc h3{margin:0;font-size:18px}
+.evc .top{display:flex;gap:12px;align-items:center}
+.ring{flex:0 0 auto}
+.ring text{font:700 15px system-ui,sans-serif;fill:#fff}
+.kv{display:flex;justify-content:space-between;font-size:13px;color:var(--muted)} .kv b{color:var(--txt)}
+.pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:700}
+.alert{border-radius:12px;padding:10px 12px;margin:10px 0;font-size:14px}
+.alert.warn{background:rgba(255,192,72,.1);border:1px solid rgba(255,192,72,.45)}
+.alert.bad{background:rgba(255,93,108,.1);border:1px solid rgba(255,93,108,.45)}
+.alert.info{background:rgba(61,139,255,.1);border:1px solid rgba(61,139,255,.45)}
+.mdot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle;box-shadow:0 0 0 2px rgba(0,0,0,.25)}
+.pl{cursor:pointer;border-bottom:1px dotted rgba(159,182,224,.5)} .pl:hover{color:var(--accent2)}
+.miss span{cursor:pointer}
+.search{width:100%;max-width:260px}
+/* Progreso */
+.pline{cursor:pointer} .pline:hover path{stroke-width:3.5;stroke-opacity:1} .pline:hover circle{fill-opacity:1}
+.cbars{display:flex;flex-direction:column;gap:4px;margin-top:6px}
+.cb{display:grid;grid-template-columns:150px 1fr 70px;align-items:center;gap:8px;font-size:13px}
+.cbn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cbt{position:relative;height:12px;background:rgba(255,255,255,.05);border-radius:6px}
+.cbt::after{content:'';position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:rgba(159,182,224,.5)}
+.cbt i{position:absolute;top:0;bottom:0;border-radius:6px}
+.cb b{text-align:right}
+@media (max-width:560px){ .cb{grid-template-columns:100px 1fr 56px;font-size:12px} }
+.mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.mcard{background:var(--bg2);border:1px solid var(--line);border-top:3px solid var(--mc,#24498f);border-radius:12px;padding:10px;cursor:pointer;display:flex;flex-direction:column;gap:6px}
+.mcard:hover{border-color:var(--accent)}
+@media (max-width:560px){ .mgrid{grid-template-columns:repeat(2,1fr);gap:8px} .mcard{padding:8px} .mcard .pill{display:none} }
+.wbars{display:flex;flex-direction:column;gap:5px}
+.wb{display:grid;grid-template-columns:170px 1fr 92px;align-items:center;gap:8px;font-size:13px}
+.wbn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wbt{display:flex;height:16px;background:rgba(255,255,255,.05);border-radius:5px;overflow:hidden;align-items:center}
+.wbt i{display:block;height:100%} .wbt i+i{border-left:1px solid #0b1f45}
+.wbt em{font-size:11px;color:var(--bad);padding-left:6px;font-style:normal}
+.wb b{text-align:right;white-space:nowrap}
+@media (max-width:560px){ .wb{grid-template-columns:105px 1fr 70px;font-size:12px} }
+.chest{position:relative;margin:26px 8px 34px}
+.chest-bar{height:14px;border-radius:8px;background:rgba(255,255,255,.08);overflow:hidden}
+.chest-bar i{display:block;height:100%;background:linear-gradient(90deg,#f5c518,#ffd166)}
+.chest-mk{position:absolute;top:-22px;transform:translateX(-50%);text-align:center;font-size:12px;color:var(--muted)}
+.chest-mk span{display:block;font-size:18px;filter:grayscale(1);opacity:.6}
+.chest-mk b{display:block;margin-top:22px}
+.chest-mk.ok span{filter:none;opacity:1} .chest-mk.ok b{color:#ffd166}
+@media (max-width:560px){ .chest{margin:30px 14px 46px} .chest-mk{font-size:10px} .chest-mk.alt b{margin-top:38px} }
+/* Ficha de jugador */
+.modal{position:fixed;inset:0;background:rgba(2,8,20,.7);display:none;align-items:flex-end;justify-content:center;z-index:30;backdrop-filter:blur(3px)}
+.modal.on{display:flex}
+.sheet{background:var(--panel);border:1px solid var(--line);border-radius:18px 18px 0 0;width:100%;max-width:560px;max-height:88vh;overflow:auto;padding:18px}
+@media (min-width:701px){ .modal{align-items:center} .sheet{border-radius:18px} }
+.sheet h2{margin:0 0 4px}
+.prow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid rgba(36,73,143,.6)}
+@media (max-width:560px){ th,td{padding:6px 3px} .cell{min-width:38px;font-size:12px} h1{font-size:22px} }
+</style>
+</head>
+<body>
+<header>
+  <h1>SSTeam · <span>Participación del clan</span></h1>
+  <div class="sub">Survivor.io · Mina lunar · Exploración de clan · Refugio de Brumarina · <span style="color:var(--accent2)">v2</span></div>
+</header>
+<nav id="nav">
+  <button data-s="inicio" class="on"><span class="ni">🏠</span><span class="nt">Resumen</span></button>
+  <button data-s="subir"><span class="ni">📤</span><span class="nt">Subir</span></button>
+  <button data-s="mina"><span class="ni">🌙</span><span class="nt">Mina</span></button>
+  <button data-s="explo"><span class="ni">🗺️</span><span class="nt">Exploración</span></button>
+  <button data-s="bruma"><span class="ni">💎</span><span class="nt">Brumarina</span></button>
+  <button data-s="ranking"><span class="ni">🏆</span><span class="nt">Ranking</span></button>
+  <button data-s="miembros"><span class="ni">👥</span><span class="nt">Miembros</span></button>
+</nav>
+<main>
+
+<!-- RESUMEN -->
+<section id="s-inicio" class="on"></section>
+
+<!-- SUBIR -->
+<section id="s-subir">
+  <h2>Subir capturas</h2>
+  <div class="drop" id="drop">
+    <b>Toca aquí o arrastra tus capturas</b><br>
+    <span class="muted small">Puedes elegir muchas a la vez. La app detecta el evento, la ronda y lee nombres y puntajes.</span>
+    <input type="file" id="file" accept="image/*" multiple hidden>
+  </div>
+  <div class="card">
+    <div class="row small">
+      <span class="muted">Si no se reconoce el evento, usar:</span>
+      <select id="fallbackEvent">
+        <option value="mina">Mina lunar</option>
+        <option value="explo">Exploración de clan</option>
+        <option value="bruma">Refugio de Brumarina</option>
+      </select>
+    </div>
+    <div class="small muted" style="margin-top:6px" id="periodInfo"></div>
+  </div>
+  <div id="progWrap" style="display:none" class="card">
+    <div class="row"><span id="progTxt" class="grow small">Procesando…</span></div>
+    <div class="prog" style="margin-top:6px"><i id="progBar"></i></div>
+  </div>
+  <div class="row" style="margin-top:6px">
+    <h3 class="grow">Capturas procesadas</h3>
+    <button class="btn sec small" id="clearSession">Limpiar lista</button>
+  </div>
+  <div class="small muted">Revisa las filas en amarillo: son nombres que no se reconocieron. Al asignarlas, la app aprende ese nombre para la próxima vez. Los cambios se guardan solos.</div>
+  <div id="reviewCount" class="row small" style="margin:8px 0"></div>
+  <div id="batches"></div>
+</section>
+
+<!-- MINA -->
+<section id="s-mina">
+  <h2>🌙 Expedición a la mina lunar</h2>
+  <div class="card">
+    <div class="row">
+      <button class="btn sec small" id="minaPrev">◀</button>
+      <b class="grow" style="text-align:center" id="minaWeekLbl"></b>
+      <button class="btn sec small" id="minaNext">▶</button>
+    </div>
+    <div class="chips" id="minaPhases" style="margin-top:10px"></div>
+    <div class="small muted" style="margin-top:6px">Clasificación: lunes 9pm → miércoles 9am (1 ataque). Rondas: jueves, viernes y sábado de 9am a 9am (1 ataque por día).</div>
+  </div>
+  <div class="card" id="minaMedals"></div>
+  <div class="card" id="minaRound"></div>
+  <div class="card" id="minaWeekly" style="overflow-x:auto"></div>
+  <div class="stats" id="minaStats"></div>
+  <div class="card">
+    <div class="row"><h3 class="grow" style="margin:0" id="minaMissTitle"></h3><button class="btn small" id="minaCopy">📋 Copiar lista</button></div>
+    <div class="miss" id="minaMiss"></div>
+  </div>
+  <div class="card" style="overflow-x:auto">
+    <div class="row" style="margin-bottom:8px"><input type="search" class="search" data-search placeholder="🔎 Buscar jugador…"><span class="grow"></span><button class="btn small" id="minaImg">⬇️ Descargar imagen</button><span id="minaOrder"></span></div>
+    <table id="minaTable"></table>
+    <div class="small muted" style="margin-top:6px">Toca una celda para corregir el puntaje a mano (borde punteado = corregido a mano). “—” = no apareció en ninguna captura.</div>
+  </div>
+  <div class="card" id="minaWeekChart"></div>
+  <div class="card" id="minaTrend" style="overflow-x:auto"></div>
+</section>
+
+<!-- EXPLO / BRUMA (misma plantilla) -->
+<section id="s-explo"></section>
+<section id="s-bruma"></section>
+
+<!-- RANKING -->
+<section id="s-ranking">
+  <h2>🏆 Ranking de participación</h2>
+  <div class="card small muted">
+    Puedes ordenarlo de mayor a menor o de menor a mayor participación con el botón de orden. Cada evento da un % de cumplimiento y el total es el promedio de los eventos que tienen datos:
+    <br>• Mina lunar: ataques hechos ÷ fases evaluadas de la semana seleccionada.
+    <br>• Exploración y Brumarina: puntaje ÷ meta (máximo 100%) de la temporada seleccionada.
+  </div>
+  <div class="row" style="margin:8px 0">
+    <button class="btn" id="dlRank">⬇️ Descargar imagen</button>
+    <span id="rankOrder"></span>
+    <label class="small row"><input type="checkbox" id="rankOnlyLow"> Solo quienes no llegan al 100%</label>
+  </div>
+  <div class="row small" style="margin:0 0 8px" id="rankEvs">
+  </div>
+  <div id="rankCard"></div>
+</section>
+
+<!-- MIEMBROS -->
+<section id="s-miembros">
+  <h2>👥 Miembros del clan</h2>
+  <div class="card">
+    <div class="row">
+      <input id="newName" class="grow" placeholder="Nombre del jugador (como aparece en el juego)">
+      <button class="btn" id="addMember">Agregar</button>
+    </div>
+    <div class="small muted" style="margin-top:6px" id="memberCount"></div>
+  </div>
+  <div class="card" style="overflow-x:auto"><table id="memberTable"></table></div>
+  <div class="card">
+    <h3 style="margin-top:0">Respaldo</h3>
+    <div class="small muted">Los datos viven en este navegador. Exporta un respaldo para pasarlo a otro dispositivo o por si borras el historial.</div>
+    <div class="row" style="margin-top:8px">
+      <button class="btn sec" id="exportJson">💾 Exportar respaldo</button>
+      <button class="btn sec" id="importJson">📂 Importar respaldo</button>
+      <input type="file" id="importFile" accept=".json,application/json" hidden>
+      <button class="btn danger" id="resetAll">Borrar todo</button>
+    </div>
+  </div>
+</section>
+</main>
+<div class="toast" id="toast"></div>
+<div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
+
+<script>
+/*LOGIC-START*/
+// ====== Lógica pura (sin DOM): normalización, coincidencias y puntajes ======
+const EVENTS = {
+  mina:  { name:'Mina lunar', icon:'🌙', color:[90,97,123] },
+  explo: { name:'Exploración de clan', icon:'🗺️', color:[99,105,132] },
+  bruma: { name:'Refugio de Brumarina', icon:'💎', color:[222,235,255] },
+};
+const MINA_PHASES = [
+  { id:'clasif', name:'Clasificación' },
+  { id:'r1', name:'Ronda 1 (jue)' },
+  { id:'r2', name:'Ronda 2 (vie)' },
+  { id:'r3', name:'Ronda 3 (sáb)' },
+];
+const SEASON_DAYS = 25;
+
+function norm(s){ return (s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase(); }
+function coreName(name){
+  return norm(String(name).replace(/[·•]\s*utc/ig,'').replace(/\[.*?\]/g,'')).replace(/[^a-z0-9]/g,'');
+}
+function tokens(text){ return norm(text).split(/[^a-z0-9]+/).filter(Boolean); }
+function lev(a,b){
+  const m=a.length,n=b.length; if(!m) return n; if(!n) return m;
+  let prev=new Array(n+1), cur=new Array(n+1);
+  for(let j=0;j<=n;j++) prev[j]=j;
+  for(let i=1;i<=m;i++){
+    cur[0]=i;
+    for(let j=1;j<=n;j++){
+      cur[j]=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));
+    }
+    [prev,cur]=[cur,prev];
+  }
+  return prev[n];
+}
+// Similitud entre un nombre (núcleo) y lo que leyó el OCR. Prueba unir hasta 3 palabras
+// y recortar basura al inicio (prefijos ˢˢ, ᴰʷ, ϟϟ mal leídos) y al final.
+function simToText(core, toks){
+  if(core.length<2) return 0;
+  let best=0;
+  for(let i=0;i<toks.length;i++){
+    let g='';
+    for(let k=i;k<Math.min(toks.length,i+3);k++){
+      g+=toks[k];
+      for(let lead=0;lead<=3;lead++){
+        for(let trail=0;trail<=2;trail++){
+          const s=g.slice(lead,g.length-trail);
+          if(s.length<2) continue;
+          if(core.length<3 && s!==core) continue;
+          const v=1-lev(core,s)/Math.max(core.length,s.length);
+          if(v>best) best=v;
+        }
+      }
+    }
+  }
+  return best;
+}
+function bestMatches(texts, members){
+  const toks=[].concat(...texts.map(tokens));
+  const out=[];
+  for(const m of members){
+    const cores=[coreName(m.name), ...(m.aliases||[])];
+    let s=0; for(const c of cores) s=Math.max(s,simToText(c,toks));
+    out.push({id:m.id,sim:s});
+  }
+  return out.sort((a,b)=>b.sim-a.sim);
+}
+const MATCH_MIN=0.72;
+function parseDigits(t){ const g=(t||'').match(/\d+/g); return g?g[g.length-1]:null; }
+function parseRowScore(t){
+  const parts=(t||'').trim().split(/\s+/);
+  for(let i=parts.length-1;i>=Math.max(0,parts.length-2);i--){
+    const p=parts[i].replace(/[^0-9oO]/g,'');
+    if(p && /^[0-9oO]{1,6}$/.test(p) && /[0-9]/.test(p.replace(/[oO]/g,'0'))) return p.replace(/[oO]/g,'0');
+  }
+  return null;
+}
+function chooseScore(crop,row){
+  if(crop && row && crop!==row) return parseInt(row.length>crop.length?row:crop,10);
+  const s=crop||row; return s==null?null:parseInt(s,10);
+}
+// Texto de nombre "limpio" para guardar como alias
+function aliasFrom(text){
+  const t=tokens(text).filter(x=>x.length>=3 && !/^\d+$/.test(x) && x!=='utc');
+  t.sort((a,b)=>b.length-a.length); return t[0]||null;
+}
+// Fase activa de la mina según el reloj
+function minaPhaseAt(d){
+  const day=d.getDay(), h=d.getHours();
+  if((day===1&&h>=21)||day===2||(day===3&&h<9)) return 'clasif';
+  if((day===4&&h>=9)||(day===5&&h<9)) return 'r1';
+  if((day===5&&h>=9)||(day===6&&h<9)) return 'r2';
+  if((day===6&&h>=9)||(day===0&&h<9)) return 'r3';
+  return null;
+}
+// Fecha y hora para nombres de archivo: 2026-12-04_12-38-05 (así nunca se repiten)
+function stamp(d=new Date()){ const p=n=>String(n).padStart(2,'0'); return `${ymd(d)}_${p(d.getHours())}-${p(d.getMinutes())}-${p(d.getSeconds())}`; }
+function ymd(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function parseYmd(s){ const [y,m,d]=s.split('-').map(Number); return new Date(y,m-1,d); }
+function mondayOf(d){ const x=new Date(d); x.setHours(0,0,0,0); x.setDate(x.getDate()-((x.getDay()+6)%7)); return ymd(x); }
+// La semana de la Mina va de lunes 9:00 a.m. al siguiente lunes 9:00 a.m.
+function minaWeekOf(d){ return mondayOf(new Date(new Date(d).getTime()-9*36e5)); }
+function addDays(s,n){ const d=parseYmd(s); d.setDate(d.getDate()+n); return ymd(d); }
+/*LOGIC-END*/
+
+// ====== Estado y guardado ======
+const KEY='sst-participacion-v1';
+const INITIAL_ROSTER=["Puff_M_23","ˢˢLaSuperÑonga","Gerluis995 · UTC","Yourdaddy · UTC","ᴰʷDiamante542","ϟϟKroNos","ˢˢJulibeto","☆Pachecosaga☆","ˢˢIrvinMK","DavidNC · UTC","PochitaxRevan","ˢˢSHANKS","ˢˢShakatsu","ˢˢYalmarˢˢ","Darcraft14 · UTC","ˢˢPirineo","M","ˢˢElOnis1989","~KalEl","ˢˢElmejor","Joseo1251 · UTC","Tridente91","ˢˢSoni","ᴰʷFariSolais","ˢˢRIZOAK21","ˢˢchuuy","ˢˢLUCIFER","ˢˢ RIZOAK21 [Líder]","ϟϟPastelon","§§Markolico","Kaiju ✮ No.8","ˢˢThalioxa","Shaw316","ˢˢTheLux","Zoldan","ˢˢHechlzerO","ˢˢUnKnown","Lolitocrazy","Elpatotective","DerekBelmont"];
+const uid=()=>Math.random().toString(36).slice(2,10);
+function freshState(){
+  return { v:1, roster:INITIAL_ROSTER.map(n=>({id:uid(),name:n,aliases:[]})),
+    config:{ explo:{meta:1}, bruma:{meta:30} },
+    seasons:{ explo:[], bruma:[] }, batches:[], manual:{} };
+}
+let state;
+try{ state=JSON.parse(localStorage.getItem(KEY)) || freshState(); }catch(e){ state=freshState(); }
+// Nombres temporales en el juego (bromas a Chuy): se reconocen como su dueño real
+const KNOWN_ALIASES={'ˢˢLUCIFER':['chuymaricon'],'Kaiju ✮ No.8':['chuygei'],'~KalEl':['chuygay']};
+for(const [name,als] of Object.entries(KNOWN_ALIASES)){
+  const m=state.roster.find(x=>coreName(x.name)===coreName(name)); if(!m) continue;
+  m.aliases=m.aliases||[]; for(const a of als) if(!m.aliases.includes(a)) m.aliases.push(a);
+}
+// ====== Datos ya cargados: tabla de Mina lunar (FASES = semana del 30 nov, F-ANT = semana del 23 nov) ======
+// [nombre en la lista del clan, F-ANT (semana anterior), FASES (semana actual)]
+const SEED_TABLA_2026_11_30=[
+ ["Puff_M_23",3431,3449],["Gerluis995 · UTC",3137,3191],["ˢˢLaSuperÑonga",3029,3033],["Yourdaddy · UTC",2964,2983],
+ ["ϟϟKroNos",2957,2976],["ˢˢJulibeto",2900,2923],["ˢˢElOnis1989",2853,2872],["Darcraft14 · UTC",2847,2862],
+ ["ˢˢIrvinMK",2851,2860],["ᴰʷDiamante542",2787,2797],["PochitaxRevan",2744,2752],["ˢˢSoni",2707,2751],
+ ["☆Pachecosaga☆",0,2725],["~KalEl",2682,2722],["Joseo1251 · UTC",2625,2653],["ˢˢRIZOAK21",2564,2579],
+ ["M",2580,2561],["DavidNC · UTC",2527,2552],["ˢˢPirineo",2532,2545],["ˢˢchuuy",2587,2539],
+ ["ˢˢShakatsu",2484,2508],["Shaw316",2483,2503],["ᴰʷFariSolais",2493,2491],["ˢˢElmejor",2461,2465],
+ ["ˢˢYalmarˢˢ",2449,2463],["ˢˢSHANKS",2265,2452],["ˢˢLUCIFER",2399,2423],["Kaiju ✮ No.8",2379,2404],
+ ["ˢˢ RIZOAK21 [Líder]",2403,2396],["ˢˢUnKnown",2283,2314],["§§Markolico",2236,2293],["ϟϟPastelon",2117,2100],
+ ["ˢˢThalioxa",1989,2041],["Tridente91",1873,1889],["Lolitocrazy",1786,1776],["ˢˢHechlzerO",1861,1759],
+ ["ˢˢTheLux",0,1680],["Elpatotective",1625,0],["DerekBelmont",1086,0],["Zoldan",833,0]];
+(function seedTabla(){
+  state.seeded=state.seeded||{};
+  if(state.seeded['tabla-2026-11-30']) return; // solo una vez (si la borras, no vuelve)
+  const find=n=>state.roster.find(m=>m.name===n)||state.roster.find(m=>coreName(m.name)===coreName(n));
+  const mk=(period,col,label,ts)=>({id:uid(),sig:'seed|tabla|'+period,ts,event:'mina',detected:true,source:'tabla',prevCol:col===1,noOrder:col===1,phase:'clasif',period,
+    rows:SEED_TABLA_2026_11_30.map(r=>{ const m=find(r[0]); return {text:r[0]+' ('+label+')',memberId:m?m.id:null,score:r[col]}; })});
+  state.batches.push(mk('2026-11-30',2,'FASES',new Date(2026,11,3,21).getTime()));
+  state.batches.push(mk('2026-11-23',1,'F-ANT',new Date(2026,10,26,21).getTime()));
+  state.seeded['tabla-2026-11-30']=true;
+  try{ localStorage.setItem(KEY,JSON.stringify(state)); }catch(e){}
+})();
+
+// Color propio de cada miembro: tonos repartidos con el ángulo dorado para que no se parezcan
+function hslHex(h,s,l){ s/=100; l/=100; const k=n=>(n+h/30)%12, a=s*Math.min(l,1-l), f=n=>l-a*Math.max(-1,Math.min(k(n)-3,9-k(n),1));
+  return '#'+[f(0),f(8),f(4)].map(x=>Math.round(x*255).toString(16).padStart(2,'0')).join(''); }
+function assignColors(){
+  let i=state.roster.filter(m=>m.color).length, changed=false;
+  for(const m of state.roster){ if(m.color) continue; const h=(i*137.508)%360, l=[62,70,55][i%3]; m.color=hslHex(h,78,l); i++; changed=true; }
+  return changed;
+}
+if(assignColors()){ try{ localStorage.setItem(KEY,JSON.stringify(state)); }catch(e){} }
+function mcol(m){ return (m&&m.color)||'#7cc4ff'; }
+function dot(m){ return `<i class="mdot" style="background:${mcol(m)}"></i>`; }
+function save(){ assignColors(); try{ localStorage.setItem(KEY,JSON.stringify(state)); }catch(e){ toast('No se pudo guardar en el navegador'); } }
+
+const ui={ section:'inicio', q:'', minaWeek:minaWeekOf(new Date()), minaPhase:minaPhaseAt(new Date())||'clasif', trendPhase:minaPhaseAt(new Date())||'clasif',
+  season:{ explo:null, bruma:null }, filter:{ explo:'all', bruma:'all' } };
+const session=[]; // capturas procesadas en esta sesión (con miniatura)
+
+// Orden de las tablas: 'desc' = mayor a menor (como en el juego), 'asc' = menor a mayor
+function dir(){ return (state.config.order||'desc')==='asc'?1:-1; }
+function orderBtn(){ return `<button class="btn sec small" data-order>${dir()<0?'↓ Mayor a menor':'↑ Menor a mayor'}</button>`; }
+document.addEventListener('click',e=>{ if(e.target.closest('[data-order]')){ state.config.order=dir()<0?'asc':'desc'; save(); renderAll(); } });
+function member(id){ return state.roster.find(m=>m.id===id); }
+function sortedRoster(){ return [...state.roster].sort((a,b)=>coreName(a.name).localeCompare(coreName(b.name))); }
+function esc(s){ return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function toast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('on'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('on'),2200); }
+function fmtDate(s){ return parseYmd(s).toLocaleDateString('es-MX',{day:'numeric',month:'short'}); }
+
+// Temporadas de 25 días
+function currentSeason(ev){
+  const list=state.seasons[ev];
+  if(!list.length){ list.push(ymd(new Date())); save(); }
+  return list[list.length-1];
+}
+function viewSeason(ev){ return ui.season[ev] || currentSeason(ev); }
+
+// ====== Cálculos ======
+function scoresFor(ev, period, phase){
+  const out={};
+  for(const b of state.batches){
+    if(b.event!==ev || b.period!==period || (ev==='mina' && b.phase!==phase)) continue;
+    for(const r of b.rows){
+      if(!r.memberId || r.score==null || !member(r.memberId)) continue;
+      const prev=out[r.memberId];
+      if(!prev || r.score>prev.score) out[r.memberId]={score:r.score, ts:b.ts};
+      else if(prev && b.ts>prev.ts) prev.ts=b.ts;
+    }
+  }
+  const man=state.manual[[ev,period,phase||''].join('|')]||{};
+  for(const id in man){
+    if(man[id]===null) delete out[id]; else out[id]={score:man[id],ts:null,manual:true};
+  }
+  return out;
+}
+function minaWeek(week){
+  const res={};
+  for(const p of MINA_PHASES){
+    const sc=scoresFor('mina',week,p.id);
+    res[p.id]={ scores:sc, evaluated:Object.keys(sc).length>0 };
+  }
+  return res;
+}
+function pctClass(p){ return p==null?'s-none':p>=1?'s-ok':p>0?'s-mid':'s-bad'; }
+
+// ====== Procesamiento de imágenes ======
+function lum(r,g,b){ return 0.299*r+0.587*g+0.114*b; }
+async function fileToCanvas(file){
+  const bmp=await createImageBitmap(file);
+  const scale=Math.min(1,1100/bmp.width);
+  const c=document.createElement('canvas'); c.width=Math.round(bmp.width*scale); c.height=Math.round(bmp.height*scale);
+  c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
+  return c;
+}
+function analyze(canvas){
+  const W=canvas.width,H=canvas.height;
+  const d=canvas.getContext('2d').getImageData(0,0,W,H).data;
+  const px=(x,y)=>{const i=(y*W+x)*4; return [d[i],d[i+1],d[i+2]];};
+  // 1) color dominante de las tarjetas (gris azulado o lavanda)
+  const cnt=new Map();
+  for(let y=0;y<H;y+=3) for(let x=0;x<W;x+=3){
+    const [r,g,b]=px(x,y);
+    if(b>=r+12 && b>=g && b>90){ const k=(r>>2)<<12|(g>>2)<<6|(b>>2); cnt.set(k,(cnt.get(k)||0)+1); }
+  }
+  let bk=null,bv=0; for(const [k,v] of cnt) if(v>bv){bv=v;bk=k;}
+  if(bk==null) return null;
+  const card=[((bk>>12)&63)*4+2,((bk>>6)&63)*4+2,(bk&63)*4+2];
+  const near=(p)=>Math.abs(p[0]-card[0])<=9&&Math.abs(p[1]-card[1])<=9&&Math.abs(p[2]-card[2])<=9;
+  // 2) filas = franjas horizontales con el color de la tarjeta
+  let bands=[],cur=null;
+  for(let y=0;y<H;y++){
+    let c=0,x0=-1,x1=-1;
+    for(let x=0;x<W;x+=2){ if(near(px(x,y))){ c++; if(x0<0)x0=x; x1=x; } }
+    if(c*2>W*0.06){
+      if(cur && y<=cur.y1+3){ cur.y1=y; cur.x0=Math.min(cur.x0,x0); cur.x1=Math.max(cur.x1,x1); }
+      else { cur={y0:y,y1:y,x0,x1}; bands.push(cur); }
+    }
+  }
+  bands=bands.filter(b=>b.y1-b.y0>W*0.08);
+  if(bands.length){
+    const hs=bands.map(b=>b.y1-b.y0).sort((a,b)=>a-b), med=hs[Math.floor(hs.length/2)];
+    bands=bands.filter(b=>(b.y1-b.y0)>=med*0.8 && (b.y1-b.y0)<=med*1.5);
+  }
+  if(!bands.length) return {card,bands:[],light:false,tab:null};
+  const X0=Math.min(...bands.map(b=>b.x0)), X1=Math.max(...bands.map(b=>b.x1));
+  // 3) pestaña de ronda seleccionada: justo debajo de las filas debe haber 3 pestañas
+  //    gris-azuladas y parejas; la seleccionada es la más clara. Si no las hay = Clasificación.
+  let tab=null; const votes=[0,0,0], t=(X1-X0)/3;
+  const lastB=bands[bands.length-1], bh=lastB.y1-lastB.y0;
+  const yEnd=Math.min(H,Math.round(lastB.y1+bh*1.7));
+  const bluish=p=>p[2]>=p[0]+8 && p[2]-p[0]<60 && lum(...p)>45 && lum(...p)<215;
+  for(let y=lastB.y1+2;y<yEnd;y++){
+    const th=[0,1,2].map(k=>{ const v=[]; for(let f=2;f<=8;f++) v.push(px(Math.min(W-1,Math.round(X0+t*k+t*f/10)),y)); return v; });
+    const ok=th.every(v=>v.every(bluish) && (Math.max(...v.map(p=>lum(...p)))-Math.min(...v.map(p=>lum(...p))))<14);
+    if(!ok) continue;
+    const ms=th.map(v=>v.reduce((a,p)=>a+lum(...p),0)/v.length);
+    const s=[...ms].sort((a,b)=>a-b);
+    if(s[2]-s[1]>25 && s[1]-s[0]<12) votes[ms.indexOf(s[2])]++;
+  }
+  const vmax=Math.max(...votes); if(vmax>=Math.max(6,bh*0.25)) tab=votes.indexOf(vmax);
+  const light=lum(...card)>160;
+  return {card,bands,X0,X1,light,tab};
+}
+function detectEvent(a){
+  if(!a) return null;
+  if(a.light) return 'bruma';
+  if(a.tab!=null) return 'mina';
+  let best=null,bd=1e9;
+  for(const k of ['mina','explo']){ const c=EVENTS[k].color; const dd=Math.abs(c[0]-a.card[0])+Math.abs(c[1]-a.card[1])+Math.abs(c[2]-a.card[2]); if(dd<bd){bd=dd;best=k;} }
+  return bd<=30?best:null;
+}
+// Recorte binarizado (texto negro sobre blanco) para el OCR
+function crop(src,x0,y0,x1,y1,mode,targetH=90){
+  const h=y1-y0, w=x1-x0, s=targetH/h, pad=16;
+  const c=document.createElement('canvas'); c.width=Math.round(w*s)+pad*2; c.height=Math.round(h*s)+pad*2;
+  const g=c.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,c.width,c.height);
+  g.imageSmoothingQuality='high'; g.drawImage(src,x0,y0,w,h,pad,pad,c.width-pad*2,c.height-pad*2);
+  const im=g.getImageData(0,0,c.width,c.height), d=im.data;
+  for(let i=0;i<d.length;i+=4){
+    const r=d[i],gg=d[i+1],b=d[i+2], mn=Math.min(r,gg,b), sp=Math.max(r,gg,b)-mn;
+    let on=false;
+    if(mode==='white') on=mn>185&&sp<40;
+    else if(mode==='white2') on=mn>235&&sp<30;
+    else if(mode==='dark') on=lum(r,gg,b)<110;
+    else if(mode==='both') on=(mn>244&&sp<40)||lum(r,gg,b)<110;
+    const v=on?0:255; d[i]=d[i+1]=d[i+2]=v;
+  }
+  g.putImageData(im,0,0); return c;
+}
+class OcrBlocked extends Error{}
+let workers=null;
+async function getWorkers(){
+  if(workers) return workers;
+  setProg(null,'Cargando el lector de texto (solo la primera vez, puede tardar un poco)…');
+  if(typeof Tesseract==='undefined') throw new OcrBlocked('No cargó el lector de texto. Revisa tu conexión a internet y recarga la página.');
+  try{
+    const names=await Tesseract.createWorker('spa+eng');
+    await names.setParameters({tessedit_pageseg_mode:'7'});
+    const nums=await Tesseract.createWorker('eng');
+    await nums.setParameters({tessedit_pageseg_mode:'7',tessedit_char_whitelist:'0123456789'});
+    workers={names,nums}; return workers;
+  }catch(e){
+    console.error(e);
+    throw new OcrBlocked(/Worker|SecurityError/i.test(String(e&&e.message||e))
+      ? 'Este lugar no permite usar el lector de texto (pasa en la vista previa dentro de Claude). Abre la app en Chrome: desde GitHub Pages o con doble clic en index.html.'
+      : 'No se pudo iniciar el lector de texto: '+(e&&e.message||e));
+  }
+}
+// Recorte a color de la fila, para comparar con lo leído en la revisión
+function rowPic(src,x0,y0,x1,y1){
+  const h=36, w=Math.round((x1-x0)*h/(y1-y0)), c=document.createElement('canvas'); c.width=w; c.height=h;
+  c.getContext('2d').drawImage(src,x0,y0,x1-x0,y1-y0,0,0,w,h); return c.toDataURL('image/jpeg',0.75);
+}
+async function ocrRows(canvas,a){
+  const {names,nums}=await getWorkers();
+  const rows=[], split=a.X0+(a.X1-a.X0)*0.70, numX=a.X0+(a.X1-a.X0)*(a.light?0.78:0.74);
+  await nums.setParameters({tessedit_pageseg_mode:a.light?'8':'7'});
+  const nameMode=a.light?'dark':'white', numMode=a.light?'white2':'white', rowMode=a.light?'both':'white';
+  for(const b of a.bands){
+    const [n,s]=await Promise.all([
+      names.recognize(crop(canvas,a.X0,b.y0,Math.round(split),b.y1,nameMode)),
+      nums.recognize(a.light
+        ? crop(canvas,Math.round(numX),Math.round(b.y0+(b.y1-b.y0)*0.15),a.X1,Math.round(b.y1-(b.y1-b.y0)*0.15),numMode,84)
+        : crop(canvas,Math.round(numX),b.y0,a.X1,b.y1,numMode)),
+    ]);
+    const texts=[n.data.text.trim()];
+    let cropScore=parseDigits(s.data.text), rowScore=null;
+    let m=bestMatches(texts,state.roster);
+    if(!m.length || m[0].sim<MATCH_MIN || !cropScore || (cropScore.length===1 && cropScore!=='0')){
+      const r=await names.recognize(crop(canvas,a.X0,b.y0,a.X1,b.y1,rowMode));
+      const rt=r.data.text.trim(); texts.push(rt); rowScore=parseRowScore(rt);
+      m=bestMatches(texts,state.roster);
+    }
+    rows.push({text:texts.filter(Boolean).join(' / '), cand:m.slice(0,3), score:chooseScore(cropScore,rowScore), img:rowPic(canvas,a.X0,b.y0,a.X1,b.y1)});
+  }
+  return fillByOrder(assign(rows));
+}
+// asignación sin repetir miembro dentro de la misma captura
+function assign(rows){
+  const pairs=[]; rows.forEach((r,i)=>r.cand.forEach(c=>pairs.push({i,id:c.id,sim:c.sim})));
+  pairs.sort((x,y)=>y.sim-x.sim);
+  const usedR=new Set(), usedM=new Set();
+  for(const p of pairs){ if(p.sim<MATCH_MIN||usedR.has(p.i)||usedM.has(p.id)) continue; rows[p.i].memberId=p.id; usedR.add(p.i); usedM.add(p.id); }
+  return rows.map(r=>({text:r.text, memberId:r.memberId||null, score:r.score, img:r.img}));
+}
+
+// Las listas del juego (y la tabla) van de mayor a menor: se usa para detectar lecturas dudosas
+function orderCheck(rows){
+  const vals=rows.map(r=>r.score), doubt=rows.map(()=>false);
+  const prevOf=i=>{ for(let j=i-1;j>=0;j--) if(vals[j]!=null) return vals[j]; return null; };
+  const nextOf=i=>{ for(let j=i+1;j<vals.length;j++) if(vals[j]!=null) return vals[j]; return null; };
+  vals.forEach((v,i)=>{ if(v==null) return; const p=prevOf(i), n=nextOf(i); if((p!=null&&v>p)||(n!=null&&v<n)) doubt[i]=true; });
+  return doubt;
+}
+function fillByOrder(rows){
+  rows.forEach((r,i)=>{
+    if(r.score!=null) return;
+    let p=null,n=null;
+    for(let j=i-1;j>=0;j--) if(rows[j].score!=null){p=rows[j].score;break;}
+    for(let j=i+1;j<rows.length;j++) if(rows[j].score!=null){n=rows[j].score;break;}
+    if(p!=null&&p===n) r.score=p; // entre dos iguales solo puede ser ese valor (p. ej. 0 y 0)
+    else if(p===0) r.score=0;     // después de un 0 solo puede venir 0
+  });
+  return rows;
+}
+
+// ====== Tabla de Excel del compañero (imagen) ======
+// Se reconoce porque tiene mucho fondo blanco. Columnas: ORD | Jugador | ↑↓ | F-ANT | FASES.
+function isTable(canvas){
+  const W=canvas.width,H=canvas.height, d=canvas.getContext('2d').getImageData(0,0,W,H).data;
+  let tot=0,wh=0;
+  for(let y=0;y<H;y+=3) for(let x=0;x<W;x+=3){ const i=(y*W+x)*4; tot++; if(Math.min(d[i],d[i+1],d[i+2])>235) wh++; }
+  return wh/tot>0.2;
+}
+function tableLines(canvas){
+  const W=canvas.width,H=canvas.height, d=canvas.getContext('2d').getImageData(0,0,W,H).data;
+  const L=(x,y)=>{const i=(y*W+x)*4; return lum(d[i],d[i+1],d[i+2]);};
+  const flags=[];
+  for(let y=0;y<H;y++){
+    if(y<3||y>H-4){ flags.push(false); continue; }
+    let c=0,n=0;
+    for(let x=0;x<W;x+=2){ n++; const v=L(x,y); if(v<Math.min(L(x,y-3),L(x,y+3))-25||v<50) c++; }
+    flags.push(c/n>0.55);
+  }
+  const hl=[]; let st=null;
+  flags.push(false);
+  flags.forEach((f,i)=>{ if(f&&st==null) st=i; if(!f&&st!=null){ hl.push((st+i-1)/2); st=null; } });
+  if(hl.length<4) return [];
+  const gaps=hl.slice(1).map((v,i)=>v-hl[i]).sort((a,b)=>a-b);
+  const regGaps=gaps.filter(g=>g>H*0.012);
+  const step=regGaps[Math.floor(regGaps.length/2)];
+  const reg=hl.filter((v,i)=>(i>0&&Math.abs(v-hl[i-1]-step)<=2)||(i<hl.length-1&&Math.abs(hl[i+1]-v-step)<=2));
+  if(!reg.length) return [];
+  let top=reg[0], bot=reg[reg.length-1];
+  while(top-step>0) top-=step;
+  while(bot+step<=H+2) bot+=step;
+  const lines=[]; let y=top;
+  while(y<=bot+1){ const nr=hl.find(h=>Math.abs(h-y)<=5); if(nr!=null) y=nr; lines.push(y); y+=step; }
+  return lines;
+}
+function tableCell(src,x0,y0,x1,y1){
+  x0=Math.round(x0)+4; y0=Math.round(y0)+4; x1=Math.round(x1)-4; y1=Math.round(y1)-3;
+  const w=x1-x0,h=y1-y0;
+  const c=document.createElement('canvas'); c.width=w; c.height=h;
+  const g=c.getContext('2d'); g.drawImage(src,x0,y0,w,h,0,0,w,h);
+  const im=g.getImageData(0,0,w,h), d=im.data, ls=[]; let red=0;
+  for(let i=0;i<d.length;i+=4){ ls.push(lum(d[i],d[i+1],d[i+2])); if(d[i]>190&&d[i+1]<90&&d[i+2]<90) red++; }
+  const bg=[...ls].sort((a,b)=>a-b)[ls.length>>1];
+  for(let i=0,k=0;i<d.length;i+=4,k++){ const v=Math.abs(ls[k]-bg)>45?0:255; d[i]=d[i+1]=d[i+2]=v; }
+  g.putImageData(im,0,0);
+  const sc=60/h, pad=20, o=document.createElement('canvas');
+  o.width=Math.round(w*sc)+pad*2; o.height=60+pad*2;
+  const og=o.getContext('2d'); og.fillStyle='#fff'; og.fillRect(0,0,o.width,o.height);
+  og.imageSmoothingQuality='high'; og.drawImage(c,pad,pad,o.width-pad*2,60);
+  return {canvas:o, red:red/(w*h)};
+}
+function tableVLines(canvas,y0,y1){
+  const W=canvas.width,H=canvas.height, d=canvas.getContext('2d').getImageData(0,0,W,H).data;
+  const L=(x,y)=>{const i=(y*W+x)*4; return lum(d[i],d[i+1],d[i+2]);};
+  const out=[]; let st=null;
+  for(let x=0;x<=W;x++){
+    let f=false;
+    if(x>=3&&x<W-3){ let c=0,n=0; for(let y=Math.round(y0);y<y1;y+=2){ n++; const v=L(x,y); if(v<Math.min(L(x-3,y),L(x+3,y))-25||v<50) c++; } f=n&&c/n>0.6; }
+    if(f&&st==null) st=x; if(!f&&st!=null){ out.push((st+x-1)/2); st=null; }
+  }
+  return out;
+}
+function wordsOf(data){
+  if(data.words&&data.words.length) return data.words;
+  const w=[]; (data.blocks||[]).forEach(b=>(b.paragraphs||[]).forEach(p=>(p.lines||[]).forEach(l=>(l.words||[]).forEach(x=>w.push(x))))); return w;
+}
+// Busca el encabezado "FASES" para saber en qué columna está (la tabla puede traer más columnas)
+async function findFasesX(canvas,names){
+  const W=canvas.width,H=canvas.height;
+  await names.setParameters({tessedit_pageseg_mode:'11'});
+  let found=null;
+  try{
+    for(let y=0;y<H*0.25 && found==null;y+=Math.round(H*0.02)){
+      const sh=Math.round(H*0.03), x0=Math.round(W*0.3), c=document.createElement('canvas');
+      c.width=(W-x0)*2; c.height=sh*2; const g=c.getContext('2d');
+      g.filter='grayscale(1)'; g.drawImage(canvas,x0,y,W-x0,sh,0,0,c.width,c.height);
+      const r=await names.recognize(c,{},{blocks:true,text:true});
+      for(const w of wordsOf(r.data)) if(/fase/i.test(w.text||'')){ found=x0+(w.bbox.x0+w.bbox.x1)/4; break; }
+    }
+  } finally { await names.setParameters({tessedit_pageseg_mode:'7'}); }
+  return found;
+}
+async function ocrTable(canvas){
+  const {names,nums}=await getWorkers();
+  await nums.setParameters({tessedit_pageseg_mode:'7'});
+  const lines=tableLines(canvas), W=canvas.width, rows=[];
+  // columnas: nombre y FASES
+  const vl=lines.length>6?tableVLines(canvas,lines[Math.floor(lines.length/3)],lines[lines.length-2]):[];
+  const fx=await findFasesX(canvas,names);
+  let fL=W*0.85,fR=W, nL=W*0.097, nR=W*0.535;
+  if(fx!=null){
+    const left=vl.filter(v=>v<fx).pop(), right=vl.find(v=>v>fx);
+    const half=left!=null&&fx-left<W*0.12?fx-left:right!=null&&right-fx<W*0.12?right-fx:W*0.055;
+    fL=left!=null&&fx-left<W*0.12?left:fx-half; fR=right!=null&&right-fx<W*0.12?right:Math.min(W,fx+half);
+  }
+  const ordEnd=vl.find(v=>v>W*0.03&&v<W*0.2); if(ordEnd!=null) nL=ordEnd;
+  const nameEnd=vl.find(v=>v>nL+W*0.15); nR=Math.min(nameEnd!=null?nameEnd:nR, fL);
+  // F-ANT (semana anterior) es la columna justo a la izquierda de FASES
+  const aR=fL, aLv=vl.filter(v=>v<fL-W*0.05).pop();
+  const aL=aLv!=null&&fL-aLv<W*0.2?aLv:fL-(fR-fL);
+  const hasPrev=aL>=nR-6;
+  let started=false;
+  for(let i=0;i<lines.length-1;i++){
+    const y0=lines[i], y1=lines[i+1];
+    const n=await names.recognize(tableCell(canvas,nL,y0,nR,y1).canvas);
+    const text=n.data.text.trim(), m=bestMatches([text],state.roster);
+    const ok=m.length&&m[0].sim>=MATCH_MIN;
+    if(!ok && !started) continue; // encabezados
+    if(!ok && tokens(text).join('').length<3) continue;
+    started=true;
+    const fc=tableCell(canvas,fL,y0,fR,y1);
+    const f=await nums.recognize(fc.canvas);
+    let sc=parseDigits(f.data.text);
+    if(sc==null && fc.red>0.15) sc='0'; // celda roja = 0 en la tabla
+    let pv=null;
+    if(hasPrev){ const pc=tableCell(canvas,aL,y0,aR,y1), pr=await nums.recognize(pc.canvas); pv=parseDigits(pr.data.text); if(pv==null&&pc.red>0.15) pv='0'; }
+    rows.push({text, cand:m.slice(0,3), score:sc==null?null:parseInt(sc,10), prev:pv==null?null:parseInt(pv,10), img:rowPic(canvas,Math.round(nL),Math.round(y0),Math.round(fR),Math.round(Math.min(y1,canvas.height)))});
+  }
+  const prevs=rows.map(r=>r.prev);
+  const out=fillByOrder(assign(rows));
+  out.hasPrev=hasPrev; out.prevs=prevs;
+  return out;
+}
+function thumb(canvas){ const c=document.createElement('canvas'); const s=120/canvas.height; c.width=Math.round(canvas.width*s); c.height=120; c.getContext('2d').drawImage(canvas,0,0,c.width,c.height); return c.toDataURL('image/jpeg',0.7); }
+
+let queue=[],busy=false,doneCount=0,totalCount=0;
+function setProg(frac,txt){
+  const w=document.getElementById('progWrap'); w.style.display='block';
+  if(txt) document.getElementById('progTxt').textContent=txt;
+  if(frac!=null) document.getElementById('progBar').style.width=Math.round(frac*100)+'%';
+}
+function enqueue(files){
+  const imgs=[...files].filter(f=>f.type.startsWith('image/'));
+  if(!imgs.length) return;
+  queue.push(...imgs); totalCount+=imgs.length; run();
+}
+async function run(){
+  if(busy) return; busy=true;
+  while(queue.length){
+    const f=queue.shift();
+    setProg(doneCount/totalCount,`Leyendo captura ${doneCount+1} de ${totalCount}…`);
+    const sig=`${f.name}|${f.size}|${f.lastModified}`;
+    if(state.batches.some(b=>b.sig===sig)){ session.unshift({id:uid(),file:f.name,error:'Esta captura ya estaba subida: se omitió para no repetirla.',dup:true}); doneCount++; renderBatches(); continue; }
+    const entry={id:uid(),file:f.name,thumb:null,error:null,batchId:null,full:URL.createObjectURL(f),rowImgs:[],showFull:false};
+    const strip=rows=>{ entry.rowImgs=rows.map(r=>r.img); rows.forEach(r=>delete r.img); return rows; };
+    try{
+      const cv=await fileToCanvas(f); entry.thumb=thumb(cv);
+      if(isTable(cv)){
+        const res=await ocrTable(cv), prevs=res.prevs||[], rowImgs=res.map(r=>r.img);
+        const rows=strip(res);
+        if(!rows.length) throw new Error('Parece una tabla, pero no pude leer sus filas.');
+        const batch={id:uid(),sig,ts:Date.now(),event:'mina',detected:true,source:'tabla',phase:'clasif',period:ui.minaWeek,rows};
+        state.batches.push(batch); entry.batchId=batch.id;
+        // F-ANT = la fase de la semana anterior: se guarda en esa semana para el historial
+        if(res.hasPrev && prevs.some(v=>v!=null)){
+          const pw=addDays(ui.minaWeek,-7);
+          const prow=rows.map((r,i)=>({text:r.text,memberId:r.memberId,score:prevs[i]}));
+          const pb={id:uid(),sig:sig+'|ant',ts:parseYmd(pw).getTime()+3*864e5,event:'mina',detected:true,source:'tabla',prevCol:true,noOrder:true,phase:'clasif',period:pw,rows:prow};
+          state.batches.push(pb);
+          session.unshift({id:uid(),file:f.name+' (F-ANT · semana anterior)',thumb:entry.thumb,error:null,batchId:pb.id,full:entry.full,rowImgs,showFull:false});
+        }
+        save();
+        session.unshift(entry); doneCount++; renderBatches(); renderAll(); continue;
+      }
+      const a=analyze(cv);
+      if(!a||!a.bands.length) throw new Error('No encontré filas de jugadores en esta imagen.');
+      const ev=detectEvent(a)||document.getElementById('fallbackEvent').value;
+      const rows=strip(await ocrRows(cv,a));
+      if((detectEvent(a)||document.getElementById('fallbackEvent').value)==='explo') rows.forEach(r=>{ if(r.score!=null&&r.score%100!==0&&r.score>=100&&r.score%100<=5) r.score-=r.score%100; });
+      const batch={id:uid(),sig,ts:Date.now(),event:ev,detected:!!detectEvent(a),
+        phase: ev==='mina' ? (a.tab!=null?'r'+(a.tab+1):'clasif') : null,
+        period: ev==='mina' ? ui.minaWeek : currentSeason(ev), rows};
+      state.batches.push(batch); entry.batchId=batch.id; save();
+    }catch(e){
+      console.error(e); entry.error=e.message||String(e);
+      if(e instanceof OcrBlocked){ // no tiene caso seguir con las demás
+        session.unshift(entry); const rest=queue.length; queue.length=0; doneCount++;
+        renderBatches(); setProg(1,'Se detuvo: '+entry.error+(rest?` (${rest} captura(s) sin procesar)`:'')); busy=false; doneCount=0; totalCount=0; return;
+      }
+    }
+    session.unshift(entry); doneCount++;
+    renderBatches(); renderAll();
+  }
+  setProg(1,`Listo: ${doneCount} captura(s) procesadas.`);
+  busy=false; doneCount=0; totalCount=0;
+}
+
+// ====== Render: capturas procesadas ======
+function memberOptions(sel){
+  return '<option value="">— Sin asignar —</option><option value="__new">➕ Agregar como miembro nuevo…</option>'+
+    sortedRoster().map(m=>`<option value="${m.id}" ${m.id===sel?'selected':''}>${esc(m.name)}</option>`).join('');
+}
+function phaseOptions(sel){ return MINA_PHASES.map(p=>`<option value="${p.id}" ${p.id===sel?'selected':''}>${p.name}</option>`).join(''); }
+// Una captura está "lista" cuando todo está asignado, con puntaje y en orden
+// En Exploración los puntajes solo pueden ser 0 o múltiplos de 100
+function batchDoubts(b){ const d=b.noOrder?b.rows.map(()=>false):orderCheck(b.rows); if(b.event==='explo') b.rows.forEach((r,i)=>{ if(r.score!=null&&r.score%100!==0) d[i]=true; }); return d; }
+function batchOk(b){ return b && b.rows.length>0 && b.rows.every(r=>r.memberId&&r.score!=null) && !batchDoubts(b).some(Boolean); }
+function renderBatches(){
+  const box=document.getElementById('batches');
+  let rev=0,ok=0,err=0;
+  let dup=0;
+  for(const e of session){ const b=state.batches.find(x=>x.id===e.batchId); if(e.dup) dup++; else if(e.error||!b) err++; else if(batchOk(b)) ok++; else rev++; }
+  document.getElementById('reviewCount').innerHTML=session.length?
+    `<span class="tag" style="color:var(--warn)">Por revisar: ${rev}</span>
+     <span class="tag" style="color:var(--ok)">Listas: ${ok}</span>
+     ${err?`<span class="tag" style="color:var(--bad)">Con error: ${err}</span>`:''}
+     ${dup?`<span class="tag" style="color:var(--muted)">Repetidas: ${dup}</span>`:''}`:'';
+  // primero las que faltan por revisar, luego errores, al final las listas (minimizadas)
+  const rank=e=>{ const b=state.batches.find(x=>x.id===e.batchId); return e.error||!b?1:batchOk(b)?2:0; };
+  box.innerHTML=[...session].sort((x,y)=>rank(x)-rank(y)).map(e=>{
+    const b=state.batches.find(x=>x.id===e.batchId);
+    if(e.dup) return `<div class="batch mini"><div class="head"><div class="grow small">♻️ <b>${esc(e.file)}</b> · <span class="muted">${esc(e.error)}</span></div></div></div>`;
+    if(e.error||!b) return `<div class="batch err"><div class="head">${e.thumb?`<img src="${e.thumb}">`:''}<div class="grow"><b>${esc(e.file)}</b><div class="small" style="color:var(--bad)">${esc(e.error||'Captura quitada')}</div></div>${!e.error&&e.deleted?`<button class="btn small" data-undo="${e.id}">↩ Recuperar</button>`:''}</div></div>`;
+    const unm=b.rows.filter(r=>!r.memberId).length, doubt=batchDoubts(b), nd=doubt.filter(Boolean).length;
+    const okB=batchOk(b);
+    if(okB && !e.open) return `<div class="batch mini" data-b="${b.id}">
+      <div class="head">
+        <img src="${e.thumb}" class="minithumb">
+        <div class="grow small"><b style="color:var(--ok)">✅ Lista</b> · ${EVENTS[b.event].icon} ${EVENTS[b.event].name}${b.event==='mina'?' · '+MINA_PHASES.find(p=>p.id===b.phase).name:''} · ${b.rows.length} jugadores${b.source==='tabla'?` · Tabla de Excel (${b.prevCol?'F-ANT':'FASES'}, sem. ${fmtDate(b.period)})`:''}</div>
+        <button class="btn sec small" data-open="${e.id}">▾ Ver detalle</button>
+        <button class="btn danger small" data-del="${b.id}">Quitar</button>
+      </div></div>`;
+    return `<div class="batch" data-b="${b.id}">
+      <div class="head">
+        <img src="${e.thumb}" data-view="${e.id}" title="Ver captura completa" style="cursor:zoom-in">
+        <div class="grow">
+          <div class="row">
+            <select data-k="event">${Object.entries(EVENTS).map(([k,v])=>`<option value="${k}" ${k===b.event?'selected':''}>${v.icon} ${v.name}</option>`).join('')}</select>
+            ${b.event==='mina'?`<select data-k="phase">${phaseOptions(b.phase)}</select>`:''}
+          </div>
+          ${okB?`<div class="small" style="margin-top:4px;color:var(--ok)">✅ Lista <button class="btn sec small" data-close="${e.id}" style="padding:2px 8px">▴ Minimizar</button></div>`:''}
+          <div class="small muted" style="margin-top:4px">${b.source==='tabla'?`<span class="tag">Tabla de Excel</span> ${b.prevCol?'columna F-ANT · semana del '+fmtDate(b.period):'columna FASES · semana del '+fmtDate(b.period)} · `:''}${b.rows.length} jugadores leídos · ${unm?`<span style="color:var(--warn)">${unm} sin reconocer</span>`:'todos reconocidos ✅'}${nd?` · <span style="color:#ff9f43">${nd} puntaje(s) dudoso(s)${b.event==='explo'?' (fuera de orden o no múltiplo de 100)':' (fuera de orden)'}, revísalos</span>`:''} ${b.detected?'':'· <span style="color:var(--warn)">evento no detectado, revisa</span>'}</div>
+        </div>
+        <div class="row"><button class="btn sec small" data-view="${e.id}">${e.showFull?'🙈 Ocultar captura':'👁 Ver captura'}</button>
+        <button class="btn danger small" data-del="${b.id}">Quitar</button></div>
+      </div>
+      <div class="${e.showFull?'review split':'review'}">
+      ${e.showFull?`<div class="fullimg"><img src="${e.full}"></div>`:''}
+      <table>${b.rows.map((r,i)=>`<tr class="${r.memberId?'':'unm'}">
+        <td title="${esc(r.text)}">${(e.rowImgs||[])[i]?`<img class="rowimg" src="${e.rowImgs[i]}">`:`<span class="ocr">${esc(r.text||'(vacío)')}</span>`}</td>
+        <td><select data-row="${i}">${memberOptions(r.memberId)}</select></td>
+        <td><input type="number" min="0" ${b.event==='explo'?'step="100"':''} data-score="${i}" value="${r.score??''}" placeholder="?" class="${doubt[i]?'doubt':''}" title="${doubt[i]?(b.event==='explo'&&r.score%100!==0?'En Exploración solo hay 0 o múltiplos de 100':'No sigue el orden de mayor a menor: revisa este número'):''}"></td></tr>`).join('')}</table>
+      </div>
+    </div>`;
+  }).join('') || '<div class="small muted" style="margin-top:10px">Aún no hay capturas en esta sesión.</div>';
+}
+document.getElementById('batches').addEventListener('change',ev=>{
+  const el=ev.target, bEl=el.closest('[data-b]'); if(!bEl) return;
+  const b=state.batches.find(x=>x.id===bEl.dataset.b); if(!b) return;
+  if(el.dataset.k==='event'){ b.event=el.value; b.phase=b.event==='mina'?(b.phase||'clasif'):null; b.period=b.event==='mina'?ui.minaWeek:currentSeason(b.event); }
+  else if(el.dataset.k==='phase'){ b.phase=el.value; }
+  else if(el.dataset.row!=null){
+    const r=b.rows[+el.dataset.row];
+    if(el.value==='__new'){
+      const guess=(r.text.split(' / ')[0]||'').replace(/^[^A-Za-z0-9Ññ]+/,'').trim();
+      const name=prompt('Nombre del nuevo miembro:',guess);
+      if(name&&name.trim()){ const m={id:uid(),name:name.trim(),aliases:[]}; state.roster.push(m); r.memberId=m.id; }
+    } else {
+      r.memberId=el.value||null;
+      const m=member(r.memberId), al=aliasFrom(r.text);
+      if(m && al && simToText(coreName(m.name),[al])<MATCH_MIN && !m.aliases.includes(al)) m.aliases.push(al);
+    }
+  }
+  else if(el.dataset.score!=null){ const v=el.value.trim(); b.rows[+el.dataset.score].score=v===''?null:Math.max(0,parseInt(v,10)||0); }
+  save(); renderBatches(); renderAll();
+});
+document.getElementById('batches').addEventListener('click',ev=>{
+  const u=ev.target.dataset.undo;
+  if(u){ const e=session.find(x=>x.id===u); if(e&&e.deleted){ state.batches.push(e.deleted); e.deleted=null; save(); renderBatches(); renderAll(); toast('Captura recuperada ✅'); } return; }
+  const op=ev.target.dataset.open, cl=ev.target.dataset.close;
+  if(op||cl){ const e=session.find(x=>x.id===(op||cl)); if(e){ e.open=!!op; if(cl) e.showFull=false; renderBatches(); } return; }
+  const v=ev.target.dataset.view;
+  if(v){ const e=session.find(x=>x.id===v); if(e&&e.full){ e.showFull=!e.showFull; renderBatches(); } return; }
+  const id=ev.target.dataset.del; if(!id) return;
+  if(!confirm('¿Quitar esta captura y sus datos?')) return;
+  const gone=state.batches.find(b=>b.id===id), e=session.find(x=>x.batchId===id);
+  if(e&&gone) e.deleted=gone; // se guarda para poder recuperarla
+  state.batches=state.batches.filter(b=>b.id!==id); save(); renderBatches(); renderAll(); toast('Captura quitada (puedes recuperarla)');
+});
+document.getElementById('clearSession').onclick=()=>{ session.length=0; renderBatches(); toast('Lista limpia (los datos siguen guardados)'); };
+
+// Horario de cada fase de la mina dentro de su semana
+const PHASE_WIN={clasif:[21,57],r1:[81,105],r2:[105,129],r3:[129,153]}; // horas desde el lunes 00:00
+function minaWindow(week,ph){ const b=parseYmd(week).getTime(), w=PHASE_WIN[ph]; return {start:new Date(b+w[0]*36e5), end:new Date(b+w[1]*36e5)}; }
+function fmtWhen(d){ return d.toLocaleString('es-MX',{weekday:'short',day:'numeric',hour:'numeric',minute:'2-digit'}); }
+const nf=x=>Number(x).toLocaleString('es-MX');
+function minaMessage(week,ph){
+  const sc=minaWeek(week)[ph].scores, miss=state.roster.filter(m=>!(sc[m.id]&&sc[m.id].score>0));
+  const w=minaWindow(week,ph), left=w.end-new Date(), name=MINA_PHASES.find(p=>p.id===ph).name;
+  return `🌙 *Mina lunar · ${name}*\n${left>0?`⏳ Cierra ${fmtWhen(w.end)} (faltan ${fmtLeft(left)})\n`:''}`+
+    (miss.length?`❌ Faltan por atacar (${miss.length}):\n`+miss.map(m=>'• '+m.name).join('\n'):'✅ ¡Todos atacaron!');
+}
+function seasonMessage(ev){
+  const season=currentSeason(ev), sc=scoresFor(ev,season,null), G=GOALS[ev], q=quota(ev), per=G.per, meta=metaOf(ev);
+  const total=state.roster.reduce((t,m)=>t+((sc[m.id]||{}).score||0),0), done=Math.floor(total/per), left=Math.max(0,q.goal-done);
+  const ms=seasonEnd(ev,season)-new Date();
+  const zero=state.roster.filter(m=>!(sc[m.id]&&sc[m.id].score>0));
+  const low=state.roster.filter(m=>sc[m.id]&&sc[m.id].score>0&&sc[m.id].score<meta).sort((a,b)=>sc[a.id].score-sc[b.id].score);
+  const u=v=>Math.floor(v/per);
+  return `${EVENTS[ev].icon} *${EVENTS[ev].name}*\n`+
+    (ms>0?`⏳ Cierra ${fmtWhen(seasonEnd(ev,season))} (faltan ${fmtLeft(ms)})\n`:'')+
+    `🎯 Clan: ${nf(done)}/${nf(q.goal)} ${G.unit}${left?` · faltan ${nf(left)}`:' ✅'}\n`+
+    `👤 Cuota por jugador: ${q.units} ${G.unit}\n`+
+    (zero.length?`\n❌ No han participado (${zero.length}):\n`+zero.map(m=>'• '+m.name).join('\n')+'\n':'')+
+    (low.length?`\n⚠️ Les falta para la cuota (${low.length}):\n`+low.map(m=>`• ${m.name}: ${u(sc[m.id].score)}/${q.units} (faltan ${q.units-u(sc[m.id].score)})`).join('\n'):'')+
+    (!zero.length&&!low.length?'\n✅ ¡Todos cumplieron su cuota!':'');
+}
+
+// ====== Render: Mina lunar ======
+function renderMina(){
+  const week=ui.minaWeek, data=minaWeek(week), nowPhase=(minaWeekOf(new Date())===week)?minaPhaseAt(new Date()):null;
+  document.getElementById('minaWeekLbl').textContent=`Semana del lun ${fmtDate(week)} 9 a.m. al lun ${fmtDate(addDays(week,7))} 9 a.m.`;
+  document.getElementById('minaPhases').innerHTML=MINA_PHASES.map(p=>`<button class="chip ${p.id===ui.minaPhase?'on':''}" data-p="${p.id}">${p.name}${p.id===nowPhase?'<span class="now" title="En curso"></span>':''}</button>`).join('');
+  const sc=data[ui.minaPhase].scores, total=state.roster.length;
+  const att=state.roster.filter(m=>sc[m.id]&&sc[m.id].score>0);
+  const zero=state.roster.filter(m=>sc[m.id]&&!(sc[m.id].score>0));
+  const unseen=state.roster.filter(m=>!sc[m.id]);
+  const phName=MINA_PHASES.find(p=>p.id===ui.minaPhase).name;
+  document.getElementById('minaStats').innerHTML=`
+    <div class="stat"><span class="small muted">Atacaron</span><b style="color:var(--ok)">${att.length}/${total}</b></div>
+    <div class="stat"><span class="small muted">Con 0 (faltan)</span><b style="color:var(--bad)">${zero.length}</b></div>
+    <div class="stat"><span class="small muted">Sin captura</span><b style="color:var(--none)">${unseen.length}</b></div>`;
+  const miss=[...zero,...unseen];
+  document.getElementById('minaMissTitle').textContent=`Faltan por atacar · ${phName} (${miss.length})`;
+  document.getElementById('minaMiss').innerHTML=miss.length?miss.map(m=>`<span class="${sc[m.id]?'':'unseen'}" data-player="${m.id}">${esc(m.name)}</span>`).join(''):'<span style="background:none;border:0;color:var(--ok)">¡Todos atacaron! 🎉</span>';
+  const rows=state.roster.map(m=>{
+    let done=0,ev=0;
+    const cells=MINA_PHASES.map(p=>{
+      const s=data[p.id].scores[m.id]; if(data[p.id].evaluated) ev++;
+      if(s&&s.score>0) done++;
+      const cls=!s?'s-none':s.score>0?'s-ok':'s-bad';
+      return `<td class="c"><span class="cell ${cls} ${s&&s.manual?'s-man':''}" data-m="${m.id}" data-p="${p.id}">${s?s.score:'—'}</span></td>`;
+    }).join('');
+    const pts=MINA_PHASES.reduce((t,p)=>t+((data[p.id].scores[m.id]||{}).score||0),0);
+    return {m,done,ev,cells,pts};
+  }).sort((a,b)=>dir()*((a.done-b.done)||(a.pts-b.pts))||coreName(a.m.name).localeCompare(coreName(b.m.name)));
+  document.getElementById('minaOrder').innerHTML=orderBtn();
+  // Fase 1: tarjetas de medallas. Rondas: solo la ronda elegida.
+  const isF=ui.minaPhase==='clasif';
+  document.getElementById('minaMedals').style.display=isF?'':'none';
+  document.getElementById('minaRound').style.display=isF?'none':'';
+  if(isF) renderMinaMedals(); else renderMinaRound();
+  renderMinaWeekly();
+  renderMinaWeekChart();
+  renderMinaTrend();
+  setTimeout(()=>applySearch(document.getElementById('s-mina')),0);
+  document.getElementById('minaTable').innerHTML=`<tr><th>Jugador</th>${MINA_PHASES.map(p=>`<th class="c">${p.id==='clasif'?'Clasif.':p.id.toUpperCase()}</th>`).join('')}<th class="c">✓</th></tr>`+
+    rows.map(r=>`<tr data-n="${coreName(r.m.name)} ${(r.m.aliases||[]).join(' ')}"><td>${dot(r.m)}<span class="pl" data-player="${r.m.id}">${esc(r.m.name)}</span></td>${r.cells}<td class="c"><b>${r.done}/${r.ev||0}</b></td></tr>`).join('');
+}
+document.getElementById('minaImg').onclick=()=>saveCanvas(drawMinaImage(),'mina-lunar-semana-'+ui.minaWeek);
+document.getElementById('minaPrev').onclick=()=>{ ui.minaWeek=addDays(ui.minaWeek,-7); renderMina(); renderPeriodInfo(); };
+document.getElementById('minaNext').onclick=()=>{ ui.minaWeek=addDays(ui.minaWeek,7); renderMina(); renderPeriodInfo(); };
+document.getElementById('minaPhases').onclick=e=>{ const p=e.target.closest('[data-p]'); if(!p) return; ui.minaPhase=p.dataset.p; ui.trendPhase=p.dataset.p; renderMina(); };
+document.getElementById('minaTable').onclick=e=>{ const c=e.target.closest('.cell'); if(c) editManual('mina',ui.minaWeek,c.dataset.p,c.dataset.m); };
+document.getElementById('minaCopy').onclick=()=>{
+  const sc=minaWeek(ui.minaWeek)[ui.minaPhase].scores;
+  const miss=state.roster.filter(m=>!(sc[m.id]&&sc[m.id].score>0));
+  const ph=MINA_PHASES.find(p=>p.id===ui.minaPhase).name;
+  copy(minaMessage(ui.minaWeek,ui.minaPhase));
+};
+
+function editManual(ev,period,phase,memberId){
+  const key=[ev,period,phase||''].join('|');
+  const cur=scoresFor(ev,period,phase)[memberId];
+  const v=prompt(`Puntaje de ${member(memberId).name}\n(deja vacío para quitar la corrección manual, escribe "x" para borrar el dato)`,cur?cur.score:'');
+  if(v===null) return;
+  state.manual[key]=state.manual[key]||{};
+  if(v.trim()==='') delete state.manual[key][memberId];
+  else if(v.trim().toLowerCase()==='x') state.manual[key][memberId]=null;
+  else state.manual[key][memberId]=Math.max(0,parseInt(v,10)||0);
+  save(); renderAll();
+}
+
+// ====== Misiones para liberar al jefe (Exploración) ======
+const PTS_PER_MISSION=100;
+// Cuota de Exploración: misiones del jefe repartidas entre todo el clan, redondeado hacia arriba
+// Meta del clan por evento: Exploración = misiones del jefe (100 pts c/u); Brumarina = diamantes (1 c/u)
+const GOALS={
+  explo:{key:'boss',def:420,per:PTS_PER_MISSION,title:'👹 Misiones para liberar al jefe',unit:'misiones',done:'Misiones hechas',fin:'¡Jefe liberado! 🎉'},
+  bruma:{key:'goal',def:1200,per:1,title:'💎 Meta de diamantes del clan',unit:'diamantes',done:'Diamantes juntados',fin:'¡Meta cumplida! 🎉'},
+};
+function quota(ev){ const G=GOALS[ev], goal=state.config[ev][G.key]||G.def, n=Math.max(1,state.roster.length); return {goal,n,units:Math.ceil(goal/n)}; }
+function exploQuota(){ const q=quota('explo'); return {goal:q.goal,n:q.n,missions:q.units}; }
+function metaOf(ev){ return quota(ev).units*GOALS[ev].per; }
+// Fecha y hora de cierre de una temporada (si no se indicó: inicio + 25 días)
+function seasonEnd(ev,season){ const v=(state.seasonEnds||{})[ev+'|'+season]; return v?new Date(v):parseYmd(addDays(season,SEASON_DAYS)); }
+function fmtLeft(ms){ if(ms<=0) return 'terminado'; const h=Math.floor(ms/36e5), d=Math.floor(h/24); return d?`${d} d ${h%24} h`:`${h} h ${Math.floor(ms%36e5/6e4)} min`; }
+function goalCard(ev,totalPts,msLeft){
+  const G=GOALS[ev], q=quota(ev), goal=q.goal, done=Math.floor(totalPts/G.per), left=Math.max(0,goal-done), pct=Math.min(1,done/goal);
+  const nf=x=>x.toLocaleString('es-MX');
+  return `<div class="card">
+    <div class="row"><h3 class="grow" style="margin:0">${G.title}</h3>
+      <span class="small muted">Meta:</span><input type="number" min="1" value="${goal}" data-a="goal" style="width:90px"></div>
+    <div class="stats" style="margin-top:10px">
+      <div class="stat"><span class="small muted">${G.done}</span><b style="color:var(--ok)">${nf(done)}</b>${G.per>1?`<span class="small muted">${nf(totalPts)} pts ÷ ${G.per}</span>`:''}</div>
+      <div class="stat"><span class="small muted">Faltan</span><b style="color:${left?'var(--warn)':'var(--ok)'}">${left?nf(left):G.fin}</b></div>
+    </div>
+    <div class="small" style="margin-top:10px;padding:8px 10px;border-radius:10px;background:var(--bg2);border:1px solid var(--line)">
+      🎯 <b>Cuota por jugador:</b> ${nf(goal)} ${G.unit} ÷ ${q.n} jugadores = ${(goal/q.n).toFixed(1).replace('.0','')} → <b>${q.units} ${G.unit}${G.per>1?` (${nf(q.units*G.per)} pts)`:''}</b> cada uno.
+      Si todos la cumplen, se logra la meta.</div>
+    ${left&&msLeft>0?(()=>{ const days=msLeft/864e5, perDay=left/days, perPl=perDay/q.n;
+      return `<div class="small" style="margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(255,192,72,.1);border:1px solid rgba(255,192,72,.4)">
+      ⏳ Quedan <b>${fmtLeft(msLeft)}</b>. Ritmo necesario: <b>${nf(Math.ceil(perDay))} ${G.unit} por día</b> como clan
+      (≈ ${perPl<1?perPl.toFixed(1):Math.ceil(perPl)} por jugador al día).</div>`; })():''}
+    <div class="bar" style="height:12px;margin-top:10px"><i style="width:${pct*100}%;background:linear-gradient(90deg,var(--accent),var(--ok))"></i></div>
+    <div class="small muted" style="margin-top:6px">${Math.round(pct*100)}% de ${nf(goal)} ${G.unit}${G.per>1?` (cada misión = ${G.per} puntos)`:''}.
+      Para comprobar: con la lista completa subida, el “faltan” de aquí debe ser igual al del juego.</div>
+  </div>`;
+}
+
+// ====== Render: Exploración / Brumarina (25 días) ======
+function renderSeason(ev){
+  const sec=document.getElementById('s-'+ev), E=EVENTS[ev], season=viewSeason(ev), meta=metaOf(ev);
+  const sc=scoresFor(ev,season,null), endD=seasonEnd(ev,season), msLeft=endD-new Date();
+  const endVal=`${ymd(endD)}T${String(endD.getHours()).padStart(2,'0')}:${String(endD.getMinutes()).padStart(2,'0')}`;
+  // Exploración y Brumarina: la clasificación va de mayor a menor; quien no sale es porque no ha participado
+  const absentIsZero = Object.keys(sc).length>0;
+  const st=m=>{ const s=sc[m.id]; if(!s) return absentIsZero?'bad':'none'; if(!(s.score>0)) return 'bad'; return s.score>=meta?'ok':'mid'; };
+  const groups={ok:[],mid:[],bad:[],none:[]}; state.roster.forEach(m=>groups[st(m)].push(m));
+  const f=ui.filter[ev];
+  let list=state.roster.map(m=>({m,s:sc[m.id],st:st(m)}));
+  if(f==='miss') list=list.filter(x=>x.st==='bad'||x.st==='none');
+  if(f==='low') list=list.filter(x=>x.st!=='ok');
+  list.sort((a,b)=>dir()*((a.s?a.s.score:-1)-(b.s?b.s.score:-1))||coreName(a.m.name).localeCompare(coreName(b.m.name)));
+  const miss=[...groups.bad,...groups.none];
+  const parts=state.roster.map(m=>sc[m.id]).filter(x=>x&&x.score>0);
+  const totalPts=parts.reduce((t,x)=>t+x.score,0), nPart=parts.length;
+  sec.innerHTML=`
+    <h2>${E.icon} ${E.name}</h2>
+    <div class="card">
+      <div class="row">
+        <span class="small muted">Temporada:</span>
+        <select data-a="season">${state.seasons[ev].slice().reverse().map(s=>`<option value="${s}" ${s===season?'selected':''}>${fmtDate(s)} → ${fmtDate(ymd(seasonEnd(ev,s)))}</option>`).join('')}</select>
+        <button class="btn sec small" data-a="newSeason">➕ Nueva temporada</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <span class="small muted">Meta por jugador:</span><b>${quota(ev).units} ${GOALS[ev].unit}${GOALS[ev].per>1?` (${meta.toLocaleString('es-MX')} pts)`:''}</b>
+        <span class="small muted">(meta del clan ÷ jugadores)</span>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <span class="small muted">Termina:</span><input type="datetime-local" value="${endVal}" data-a="end">
+        <span class="small grow">${msLeft>0?`⏳ Faltan <b>${fmtLeft(msLeft)}</b>`:'<span style="color:var(--warn)">Esta temporada ya terminó: inicia una nueva.</span>'}</span>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="stat"><span class="small muted">${ev==='bruma'?'Diamantes del clan':'Puntos del clan'}</span><b style="color:var(--accent2)">${totalPts.toLocaleString('es-MX')}</b><span class="small muted">${nPart?`promedio ${Math.round(totalPts/nPart).toLocaleString('es-MX')} por jugador que participó`:'sin datos aún'}</span></div>
+      <div class="stat"><span class="small muted">Cumplen meta</span><b style="color:var(--ok)">${groups.ok.length}</b></div>
+      <div class="stat"><span class="small muted">En proceso</span><b style="color:var(--warn)">${groups.mid.length}</b></div>
+      <div class="stat"><span class="small muted">${absentIsZero?'No han participado':'Sin atacar (0)'}</span><b style="color:var(--bad)">${groups.bad.length}</b></div>
+      ${absentIsZero?'':`<div class="stat"><span class="small muted">Sin captura</span><b style="color:var(--none)">${groups.none.length}</b></div>`}
+    </div>
+    ${goalCard(ev,totalPts,msLeft)}
+    <div class="card">
+      <div class="row"><h3 class="grow" style="margin:0">Faltan por atacar (${miss.length})</h3><button class="btn small" data-a="copy">📋 Copiar lista</button></div>
+      ${absentIsZero?'<div class="small muted">Quien no aparece en la clasificación cuenta como que no ha participado. Sube la lista completa, hasta el final.</div>':''}
+      <div class="miss">${miss.length?miss.map(m=>`<span class="${sc[m.id]||absentIsZero?'':'unseen'}" data-player="${m.id}">${esc(m.name)}</span>`).join(''):'<span style="background:none;border:0;color:var(--ok)">¡Todos atacaron! 🎉</span>'}</div>
+    </div>
+    <div class="card" style="overflow-x:auto">
+      <div class="chips" style="margin-bottom:8px">
+        ${[['all','Todos'],['miss','Faltan'],['low','Debajo de la meta']].map(([k,l])=>`<button class="chip ${f===k?'on':''}" data-f="${k}">${l}</button>`).join('')}
+        <span class="grow"></span><button class="btn small" data-a="img">⬇️ Descargar imagen</button>${orderBtn()}
+      </div>
+      <div class="row" style="margin-bottom:8px"><input type="search" class="search" data-search placeholder="🔎 Buscar jugador…"></div>
+      <table><tr><th>Jugador</th><th class="c">Puntaje</th><th class="c">Le falta</th><th>Avance</th><th class="c">Visto</th></tr>
+      ${list.map(x=>{ const p=x.s?Math.min(1,x.s.score/meta):null, falta=Math.max(0,quota(ev).units-Math.floor((x.s?x.s.score:0)/GOALS[ev].per)); return `<tr data-n="${coreName(x.m.name)} ${(x.m.aliases||[]).join(' ')}"><td>${dot(x.m)}<span class="pl" data-player="${x.m.id}">${esc(x.m.name)}</span></td>
+        <td class="c"><span class="cell ${absentIsZero&&!x.s?'s-bad':pctClass(p)} ${x.s&&x.s.manual?'s-man':''}" data-m="${x.m.id}">${x.s?x.s.score:absentIsZero?'0':'—'}</span></td>
+        <td class="c">${falta?`<b style="color:${p>0?'var(--warn)':'var(--bad)'}">${falta}</b>`:'<span style="color:var(--ok)">✓</span>'}</td>
+        <td><div class="bar"><i style="width:${(p||0)*100}%;background:${p>=1?'var(--ok)':p>0?'var(--warn)':'var(--bad)'}"></i></div></td>
+        <td class="c small muted">${x.s&&x.s.ts?new Date(x.s.ts).toLocaleDateString('es-MX',{day:'numeric',month:'short'}):x.s?'manual':absentIsZero?'no aparece':'—'}</td></tr>`;}).join('')}
+      </table>
+      <div class="small muted" style="margin-top:6px">“Le falta” = ${GOALS[ev].unit} que le faltan para su cuota. Se toma el puntaje más alto visto en la temporada. Toca un puntaje para corregirlo o un nombre para ver su ficha.</div>
+    </div>`;
+  applySearch(sec);
+  sec.onclick=e=>{
+    if(e.target.closest('[data-player]')) return;
+    const a=e.target.dataset.a, fl=e.target.dataset.f, cell=e.target.closest('.cell');
+    if(fl){ ui.filter[ev]=fl; renderSeason(ev); }
+    else if(cell) editManual(ev,season,null,cell.dataset.m);
+    else if(a==='newSeason'){
+      const d=prompt('Fecha de inicio de la nueva temporada (AAAA-MM-DD):',ymd(new Date()));
+      if(d&&/^\d{4}-\d{2}-\d{2}$/.test(d.trim())){ if(!state.seasons[ev].includes(d.trim())) state.seasons[ev].push(d.trim()); state.seasons[ev].sort(); ui.season[ev]=null; save(); renderAll(); }
+    }
+    else if(a==='copy') copy(seasonMessage(ev));
+    else if(a==='img') saveCanvas(drawSeasonImage(ev),ev==='explo'?'exploracion':'brumarina');
+  };
+  sec.onchange=e=>{
+    const a=e.target.dataset.a;
+    if(a==='season'){ ui.season[ev]=e.target.value; renderSeason(ev); }
+    if(a==='meta'){ state.config[ev].meta=Math.max(1,parseInt(e.target.value,10)||1); save(); renderAll(); }
+    if(a==='end'&&e.target.value){ state.seasonEnds=state.seasonEnds||{}; state.seasonEnds[ev+'|'+season]=e.target.value; save(); renderAll(); }
+    if(a==='goal'){ state.config[ev][GOALS[ev].key]=Math.max(1,parseInt(e.target.value,10)||GOALS[ev].def); save(); renderAll(); }
+  };
+}
+
+// ====== Ranking ======
+function computeRanking(){
+  const mina=minaWeek(ui.minaWeek), phasesEval=MINA_PHASES.filter(p=>mina[p.id].evaluated);
+  const seasons={explo:viewSeason('explo'),bruma:viewSeason('bruma')};
+  const sc={explo:scoresFor('explo',seasons.explo,null),bruma:scoresFor('bruma',seasons.bruma,null)};
+  const inc=state.config.rankEv||{};
+  const has={mina:phasesEval.length>0&&inc.mina!==false,explo:Object.keys(sc.explo).length>0&&inc.explo!==false,bruma:Object.keys(sc.bruma).length>0&&inc.bruma!==false};
+  const rows=state.roster.map(m=>{
+    const r={m,parts:{}};
+    if(has.mina){ const d=phasesEval.filter(p=>{const s=mina[p.id].scores[m.id];return s&&s.score>0;}).length; r.parts.mina={pct:d/phasesEval.length,label:`${d}/${phasesEval.length}`}; }
+    r.raw=0;
+    for(const ev of ['explo','bruma']) if(has[ev]){ const s=sc[ev][m.id], meta=metaOf(ev); r.parts[ev]={pct:s?Math.min(1,s.score/meta):0,label:s?String(s.score):'—'}; r.raw+=s?s.score/meta:0; }
+    const ps=Object.values(r.parts); r.total=ps.length?ps.reduce((a,p)=>a+p.pct,0)/ps.length:0;
+    return r;
+  }).sort((a,b)=>dir()*((a.total-b.total)||(a.raw-b.raw))||coreName(a.m.name).localeCompare(coreName(b.m.name)));
+  return {rows,has,phasesEval,seasons};
+}
+function renderRanking(){
+  const {rows,has,seasons}=computeRanking();
+  document.getElementById('rankOrder').innerHTML=orderBtn();
+  const inc=state.config.rankEv||{};
+  document.getElementById('rankEvs').innerHTML='<span class="muted">Incluir:</span>'+['mina','explo','bruma'].map(e=>`<label class="row" style="gap:4px"><input type="checkbox" data-rank-ev="${e}" ${inc[e]!==false?'checked':''}> ${EVENTS[e].icon} ${EVENTS[e].name}</label>`).join('');
+  const onlyLow=document.getElementById('rankOnlyLow').checked;
+  const list=onlyLow?rows.filter(r=>r.total<1):rows;
+  const evs=['mina','explo','bruma'].filter(e=>has[e]);
+  const col=p=>p>=1?'#2ecc8f':p>=0.5?'#ffc048':'#ff5d6c';
+  const sub=[has.mina?`Mina: semana del ${fmtDate(ui.minaWeek)}`:null,has.explo?`Exploración: desde ${fmtDate(seasons.explo)}`:null,has.bruma?`Brumarina: desde ${fmtDate(seasons.bruma)} (meta ${metaOf("bruma")} c/u)`:null].filter(Boolean).join(' · ');
+  document.getElementById('rankCard').innerHTML=!evs.length?'<div class="muted">Aún no hay datos. Sube capturas para ver el ranking.</div>':`
+    <h2>SSTeam · Ranking de participación</h2>
+    <div class="small" style="color:#9fb6e0;margin:4px 0 12px">${sub}<br>${dir()<0?'De mayor a menor':'De menor a mayor'} participación · generado el ${new Date().toLocaleDateString('es-MX',{day:'numeric',month:'long',year:'numeric'})}</div>
+    <table>
+      <tr><th>#</th><th>Jugador</th>${evs.map(e=>`<th class="c">${EVENTS[e].icon}</th>`).join('')}<th style="min-width:110px">Total</th></tr>
+      ${list.map((r,i)=>`<tr><td class="pos">${i+1}</td><td>${dot(r.m)}<span class="pl" data-player="${r.m.id}">${esc(r.m.name)}</span></td>
+        ${evs.map(e=>{const p=r.parts[e];return `<td class="c" style="color:${col(p.pct)};font-weight:700">${e==='mina'?p.label:Math.round(p.pct*100)+'%'}</td>`;}).join('')}
+        <td><div style="display:flex;align-items:center;gap:6px"><div class="bar" style="flex:1"><i style="width:${r.total*100}%;background:${col(r.total)}"></i></div><b style="color:${col(r.total)};min-width:38px;text-align:right">${Math.round(r.total*100)}%</b></div></td></tr>`).join('')}
+    </table>
+    <div class="legend"><span>${evs.map(e=>EVENTS[e].icon+' '+EVENTS[e].name).join(' · ')}</span></div>
+    <div class="legend"><span><i style="background:#ff5d6c"></i>menos de 50%</span><span><i style="background:#ffc048"></i>50–99%</span><span><i style="background:#2ecc8f"></i>cumple</span></div>`;
+}
+document.getElementById('rankOnlyLow').onchange=renderRanking;
+document.getElementById('rankEvs').onchange=e=>{ const k=e.target.dataset.rankEv; if(!k) return; state.config.rankEv=state.config.rankEv||{}; state.config.rankEv[k]=e.target.checked; save(); renderRanking(); };
+// Imagen del ranking dibujada directo en canvas: nítida y del mismo tamaño en celular y laptop
+function rrect(g,x,y,w,h,r){ g.beginPath(); g.moveTo(x+r,y); g.arcTo(x+w,y,x+w,y+h,r); g.arcTo(x+w,y+h,x,y+h,r); g.arcTo(x,y+h,x,y,r); g.arcTo(x,y,x+w,y,r); g.closePath(); }
+function fitText(g,t,max){ if(g.measureText(t).width<=max) return t; while(t.length>1&&g.measureText(t+'…').width>max) t=t.slice(0,-1); return t+'…'; }
+// ====== Imagen de alta calidad genérica (Mina, Exploración, Brumarina) ======
+// cfg: {kicker,title,sub,chips:[[texto,color]], cols:[{h,w,al}], rows:[[{t:'text'|'pill'|'bar'|'pos'|'name', v, c, p, m}]], legend:[[color,texto]], note}
+function drawSheet(cfg){
+  const SANS='"Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans Symbols 2", "Segoe UI Symbol", sans-serif';
+  const SERIF='Cambria, Georgia, "Times New Roman", serif';
+  const W=1080, P=44, RH=46, S=3, headH=cfg.chips&&cfg.chips.length?236:200, tableHead=46, footH=110;
+  const H=headH+tableHead+cfg.rows.length*RH+footH;
+  const c=document.createElement('canvas'); c.width=W*S; c.height=H*S;
+  const g=c.getContext('2d'); g.scale(S,S); g.textBaseline='middle';
+  const bg=g.createLinearGradient(0,0,0,H); bg.addColorStop(0,'#0d2a63'); bg.addColorStop(1,'#061430'); g.fillStyle=bg; g.fillRect(0,0,W,H);
+  g.fillStyle='rgba(124,196,255,.08)'; g.beginPath(); g.arc(W-120,40,180,0,Math.PI*2); g.fill();
+  g.fillStyle='#7cc4ff'; g.font=`700 18px ${SANS}`; g.fillText(cfg.kicker||'SSTEAM · SURVIVOR.IO',P,P+6);
+  g.fillStyle='#fff'; g.font=`700 38px ${SERIF}`; g.fillText(fitText(g,cfg.title,W-P*2),P,P+48);
+  g.font=`15px ${SANS}`; g.fillStyle='#b8cbef'; g.fillText(fitText(g,cfg.sub||'',W-P*2),P,P+92);
+  g.fillStyle='#8aa3cf'; g.font=`14px ${SANS}`; g.fillText(`${cfg.rows.length} jugadores · ${new Date().toLocaleString('es-MX',{day:'numeric',month:'long',year:'numeric',hour:'numeric',minute:'2-digit'})}`,P,P+118);
+  let cx=P; g.font=`700 14px ${SANS}`;
+  for(const [t,cl] of (cfg.chips||[])){ const w=g.measureText(t).width+24; if(cx+w>W-P){ break; } rrect(g,cx,P+136,w,28,14); g.fillStyle='rgba(255,255,255,.07)'; g.fill(); g.strokeStyle=cl; g.lineWidth=1.2; g.stroke(); g.fillStyle=cl; g.fillText(t,cx+12,P+150); cx+=w+10; }
+  // columnas: la de nombre toma el espacio que sobra
+  const fixed=cfg.cols.reduce((t,c)=>t+(c.w||0),0), flex=W-P*2-fixed; const xs=[]; let x=P; for(const col of cfg.cols){ xs.push(x); x+=col.w||flex; }
+  let y=headH; rrect(g,P-10,y,W-P*2+20,tableHead,10); g.fillStyle='#1b3f86'; g.fill();
+  g.fillStyle='#cfe0ff'; g.font=`700 13px ${SANS}`;
+  cfg.cols.forEach((col,i)=>{ const w=col.w||flex; g.textAlign=col.al==='c'?'center':'left'; g.fillText(col.h,col.al==='c'?xs[i]+w/2:xs[i]+(i===0?6:0),y+tableHead/2); }); g.textAlign='left';
+  y+=tableHead;
+  cfg.rows.forEach((row,ri)=>{
+    if(ri%2===0){ g.fillStyle='rgba(255,255,255,.035)'; g.fillRect(P-10,y,W-P*2+20,RH); }
+    g.strokeStyle='rgba(124,160,230,.15)'; g.lineWidth=1; g.beginPath(); g.moveTo(P-10,y+RH); g.lineTo(W-P+10,y+RH); g.stroke();
+    const mid=y+RH/2;
+    row.forEach((cell,i)=>{ const w=cfg.cols[i].w||flex, x0=xs[i];
+      if(cell.t==='pos'){ g.font=`700 18px ${SERIF}`; g.fillStyle='#7cc4ff'; g.fillText(String(cell.v),x0+6,mid); }
+      else if(cell.t==='name'){ if(cell.m){ g.fillStyle=mcol(cell.m); g.beginPath(); g.arc(x0+6,mid,5,0,Math.PI*2); g.fill(); }
+        g.font=`600 17px ${SANS}`; g.fillStyle='#fff'; g.fillText(fitText(g,cell.v,w-24),x0+18,mid); }
+      else if(cell.t==='pill'){ g.font=`700 15px ${SANS}`; const tw=Math.min(w-8,Math.max(52,g.measureText(cell.v).width+22)), bx=x0+w/2-tw/2;
+        rrect(g,bx,mid-14,tw,28,8); g.fillStyle=cell.c+'2e'; g.fill(); g.fillStyle=cell.c; g.textAlign='center'; g.fillText(cell.v,x0+w/2,mid); g.textAlign='left'; }
+      else if(cell.t==='bar'){ const bw=w-80; rrect(g,x0+6,mid-6,bw,12,6); g.fillStyle='rgba(255,255,255,.1)'; g.fill();
+        if(cell.p>0){ rrect(g,x0+6,mid-6,Math.max(12,bw*Math.min(1,cell.p)),12,6); g.fillStyle=cell.c; g.fill(); }
+        g.font=`700 16px ${SANS}`; g.fillStyle=cell.c; g.textAlign='right'; g.fillText(cell.v,x0+w-4,mid); g.textAlign='left'; }
+      else { g.font=`600 15px ${SANS}`; g.fillStyle=cell.c||'#cfe0ff'; g.textAlign=cfg.cols[i].al==='c'?'center':'left'; g.fillText(String(cell.v),cfg.cols[i].al==='c'?x0+w/2:x0,mid); g.textAlign='left'; }
+    });
+    y+=RH;
+  });
+  y+=26; g.font=`14px ${SANS}`; let lx=P;
+  for(const [cl,t] of (cfg.legend||[])){ rrect(g,lx,y-7,14,14,4); g.fillStyle=cl; g.fill(); g.fillStyle='#b8cbef'; g.fillText(t,lx+22,y); lx+=g.measureText(t).width+56; }
+  g.fillStyle='#8aa3cf'; g.font=`13px ${SANS}`; g.fillText(fitText(g,cfg.note||'',W-P*2),P,y+30);
+  g.textAlign='right'; g.fillStyle='#5f7cb3'; g.fillText('SSTeam · Participación del clan',W-P,y+56); g.textAlign='left';
+  return c;
+}
+function saveCanvas(c,name){ c.toBlob(b=>{ const a=document.createElement('a'); a.download=`${name}-${stamp()}.png`; a.href=URL.createObjectURL(b); a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),5000); toast('Imagen descargada ✅'); },'image/png'); }
+
+// Imagen de la Mina: la semana elegida con sus 4 fases
+function drawMinaImage(){
+  const wk=ui.minaWeek, data=minaWeek(wk), evs=MINA_PHASES.filter(p=>data[p.id].evaluated);
+  const rows=state.roster.map(m=>{ let done=0,pts=0; const cells=MINA_PHASES.map(p=>{ const s=data[p.id].scores[m.id]; if(s&&s.score>0){done++;pts+=s.score;}
+      return !data[p.id].evaluated?{t:'pill',v:'—',c:'#6f84ad'}: !s?{t:'pill',v:'—',c:'#6f84ad'}: s.score>0?{t:'pill',v:nf(s.score),c:'#2ecc8f'}:{t:'pill',v:'0',c:'#ff5d6c'}; });
+    return {m,done,pts,cells}; }).sort((a,b)=>dir()*((a.done-b.done)||(a.pts-b.pts))||coreName(a.m.name).localeCompare(coreName(b.m.name)));
+  const miss=p=>state.roster.filter(m=>!((data[p.id].scores[m.id]||{}).score>0)).length;
+  const f1=medalsOf(wk).t;
+  return drawSheet({
+    title:`Mina lunar · semana del ${fmtDate(wk)}`,
+    sub:`Lun ${fmtDate(wk)} 9 a.m. → lun ${fmtDate(addDays(wk,7))} 9 a.m.${levelOf(wk)!=null?' · Dificultad '+levelOf(wk):''} · ${dir()<0?'de mayor a menor':'de menor a mayor'}`,
+    chips:[...(f1?[[`🏅 Fase 1: ${nf(f1)} medallas (top 30)`,'#7cc4ff']]:[]), ...evs.map(p=>[`${p.id==='clasif'?'Fase 1':p.name.replace(/ \(.*\)/,'')}: faltan ${miss(p)}`, miss(p)?'#ff5d6c':'#2ecc8f'])],
+    cols:[{h:'#',w:50},{h:'JUGADOR'},...MINA_PHASES.map(p=>({h:p.id==='clasif'?'FASE 1':p.id.toUpperCase(),w:128,al:'c'})),{h:'✓',w:70,al:'c'}],
+    rows:rows.map((r,i)=>[{t:'pos',v:i+1},{t:'name',v:r.m.name,m:r.m},...r.cells,{t:'text',v:`${r.done}/${evs.length}`,c:r.done===evs.length?'#2ecc8f':r.done?'#ffc048':'#ff5d6c'}]),
+    legend:[['#2ecc8f','atacó (puntos)'],['#ff5d6c','0 / no atacó'],['#6f84ad','sin datos']],
+    note:'Cuentan las medallas / emblemas de los 30 mejores del clan en cada fase.'
+  });
+}
+// Imagen de Exploración o Brumarina
+function drawSeasonImage(ev){
+  const season=viewSeason(ev), sc=scoresFor(ev,season,null), G=GOALS[ev], q=quota(ev), meta=metaOf(ev);
+  const total=state.roster.reduce((t,m)=>t+((sc[m.id]||{}).score||0),0), done=Math.floor(total/G.per), left=Math.max(0,q.goal-done);
+  const ms=seasonEnd(ev,season)-new Date();
+  const rows=state.roster.map(m=>{ const s=(sc[m.id]||{}).score||0, u=Math.floor(s/G.per), p=meta?Math.min(1,s/meta):0; return {m,s,u,p,falta:Math.max(0,q.units-u)}; })
+    .sort((a,b)=>dir()*(a.s-b.s)||coreName(a.m.name).localeCompare(coreName(b.m.name)));
+  const col=p=>p>=1?'#2ecc8f':p>0?'#ffc048':'#ff5d6c';
+  return drawSheet({
+    title:`${ev==='explo'?'Exploración de clan':'Refugio de Brumarina'}`,
+    sub:`Temporada ${fmtDate(season)} → ${fmtDate(ymd(seasonEnd(ev,season)))}${ms>0?` · cierra en ${fmtLeft(ms)}`:' · terminada'} · ${dir()<0?'de mayor a menor':'de menor a mayor'}`,
+    chips:[[`🎯 Clan: ${nf(done)} / ${nf(q.goal)} ${G.unit}`, left?'#ffc048':'#2ecc8f'],[`👤 Cuota: ${q.units} ${G.unit} c/u`,'#7cc4ff'],
+      [`✅ Cumplen: ${rows.filter(r=>r.p>=1).length}`,'#2ecc8f'],[`❌ Sin participar: ${rows.filter(r=>!r.s).length}`,'#ff5d6c']],
+    cols:[{h:'#',w:50},{h:'JUGADOR'},{h:ev==='explo'?'PUNTOS':'DIAMANTES',w:150,al:'c'},{h:ev==='explo'?'MISIONES':'CUOTA',w:140,al:'c'},{h:'LE FALTA',w:120,al:'c'},{h:'AVANCE',w:220}],
+    rows:rows.map((r,i)=>[{t:'pos',v:i+1},{t:'name',v:r.m.name,m:r.m},{t:'pill',v:nf(r.s),c:col(r.p)},{t:'text',v:`${r.u} / ${q.units}`,c:'#cfe0ff'},
+      {t:'text',v:r.falta?String(r.falta):'✓',c:r.falta?(r.s?'#ffc048':'#ff5d6c'):'#2ecc8f'},{t:'bar',p:r.p,c:col(r.p),v:Math.round(r.p*100)+'%'}]),
+    legend:[['#ff5d6c','sin participar'],['#ffc048','debajo de la cuota'],['#2ecc8f','cumple la cuota']],
+    note:`Cuota por jugador = meta del clan (${nf(q.goal)} ${G.unit}) ÷ ${q.n} jugadores. Se toma el puntaje más alto visto en la temporada.`
+  });
+}
+
+function drawRanking(){
+  const {rows,has,seasons}=computeRanking();
+  const onlyLow=document.getElementById('rankOnlyLow').checked;
+  const list=onlyLow?rows.filter(r=>r.total<1):rows;
+  const evs=['mina','explo','bruma'].filter(e=>has[e]);
+  if(!evs.length) return null;
+  const SANS='"Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans Symbols 2", "Segoe UI Symbol", sans-serif';
+  const SERIF='Cambria, Georgia, "Times New Roman", serif';
+  const col=p=>p>=1?'#2ecc8f':p>=0.5?'#ffc048':'#ff5d6c';
+  const W=1080, P=44, RH=48, S=3;
+  const evW=170, totW=250, posW=56, nameW=W-P*2-posW-evW*evs.length-totW;
+  const headH=236, tableHead=46, footH=110;
+  const H=headH+tableHead+list.length*RH+footH;
+  const c=document.createElement('canvas'); c.width=W*S; c.height=H*S;
+  const g=c.getContext('2d'); g.scale(S,S); g.textBaseline='middle';
+  // fondo
+  const bg=g.createLinearGradient(0,0,0,H); bg.addColorStop(0,'#0d2a63'); bg.addColorStop(1,'#061430');
+  g.fillStyle=bg; g.fillRect(0,0,W,H);
+  g.fillStyle='rgba(124,196,255,.08)'; g.beginPath(); g.arc(W-120,40,180,0,Math.PI*2); g.fill();
+  // encabezado
+  g.fillStyle='#7cc4ff'; g.font=`700 18px ${SANS}`; g.fillText('SSTEAM · SURVIVOR.IO',P,P+6);
+  g.fillStyle='#ffffff'; g.font=`700 40px ${SERIF}`; g.fillText('Ranking de participación',P,P+48);
+  g.font=`15px ${SANS}`; g.fillStyle='#b8cbef';
+  const sub=[has.mina?`🌙 Mina lunar: semana del ${fmtDate(ui.minaWeek)}`:null,has.explo?`🗺️ Exploración: cuota ${quota('explo').units} misiones`:null,has.bruma?`💎 Brumarina: cuota ${quota('bruma').units} diamantes`:null].filter(Boolean).join('   ·   ');
+  g.fillText(sub,P,P+92);
+  const fecha=new Date().toLocaleDateString('es-MX',{day:'numeric',month:'long',year:'numeric'});
+  g.fillStyle='#8aa3cf'; g.font=`14px ${SANS}`;
+  g.fillText(`${dir()<0?'De mayor a menor':'De menor a mayor'} participación · ${list.length} jugadores${onlyLow?' (solo debajo del 100%)':''} · ${fecha}`,P,P+118);
+  // resumen
+  const cumplen=rows.filter(r=>r.total>=1).length, prom=rows.length?rows.reduce((t,r)=>t+r.total,0)/rows.length:0;
+  const chips=[[`✔ ${cumplen} cumplen`,'#2ecc8f'],[`Promedio del clan ${Math.round(prom*100)}%`,'#7cc4ff']];
+  let cx=P; g.font=`700 14px ${SANS}`;
+  for(const [t,cl] of chips){ const w=g.measureText(t).width+24; rrect(g,cx,P+136,w,28,14); g.fillStyle='rgba(255,255,255,.07)'; g.fill(); g.strokeStyle=cl; g.lineWidth=1.2; g.stroke(); g.fillStyle=cl; g.fillText(t,cx+12,P+150); cx+=w+10; }
+  // cabecera de tabla
+  let y=headH; const xs={pos:P,name:P+posW}; let x=P+posW+nameW; evs.forEach(e=>{xs[e]=x; x+=evW;}); xs.tot=x;
+  rrect(g,P-10,y,W-P*2+20,tableHead,10); g.fillStyle='#1b3f86'; g.fill();
+  g.fillStyle='#cfe0ff'; g.font=`700 14px ${SANS}`;
+  g.fillText('#',xs.pos+8,y+tableHead/2); g.fillText('JUGADOR',xs.name,y+tableHead/2);
+  const evLbl={mina:'🌙 MINA',explo:'🗺️ EXPLORACIÓN',bruma:'💎 BRUMARINA'};
+  g.textAlign='center'; evs.forEach(e=>g.fillText(evLbl[e],xs[e]+evW/2,y+tableHead/2)); g.fillText('TOTAL',xs.tot+totW/2,y+tableHead/2); g.textAlign='left';
+  y+=tableHead;
+  // filas
+  list.forEach((r,i)=>{
+    if(i%2===0){ g.fillStyle='rgba(255,255,255,.035)'; g.fillRect(P-10,y,W-P*2+20,RH); }
+    g.strokeStyle='rgba(124,160,230,.15)'; g.lineWidth=1; g.beginPath(); g.moveTo(P-10,y+RH); g.lineTo(W-P+10,y+RH); g.stroke();
+    const mid=y+RH/2;
+    // posición
+    const top3=dir()<0&&i<3&&!onlyLow; g.font=`700 18px ${SERIF}`; g.fillStyle=top3?['#ffd166','#d9e2f2','#e8a76b'][i]:'#7cc4ff'; g.fillText(String(i+1),xs.pos+6,mid);
+    // nombre
+    g.font=`600 17px ${SANS}`; g.fillStyle='#ffffff'; g.fillText(fitText(g,r.m.name,nameW-14),xs.name,mid);
+    // eventos
+    evs.forEach(e=>{
+      const p=r.parts[e], cl=col(p.pct), txt=e==='mina'?p.label:(p.label==='—'?'0':Number(p.label).toLocaleString('es-MX'));
+      g.font=`700 15px ${SANS}`; const tw=Math.max(56,g.measureText(txt).width+22), bx=xs[e]+evW/2-tw/2;
+      rrect(g,bx,mid-14,tw,28,8); g.fillStyle=cl+'2e'; g.fill(); g.fillStyle=cl; g.textAlign='center'; g.fillText(txt,xs[e]+evW/2,mid);
+      g.textAlign='left';
+    });
+    // total
+    const bw=totW-80, cl=col(r.total);
+    rrect(g,xs.tot+10,mid-6,bw,12,6); g.fillStyle='rgba(255,255,255,.1)'; g.fill();
+    if(r.total>0){ rrect(g,xs.tot+10,mid-6,Math.max(12,bw*r.total),12,6); g.fillStyle=cl; g.fill(); }
+    g.font=`700 17px ${SANS}`; g.fillStyle=cl; g.textAlign='right'; g.fillText(Math.round(r.total*100)+'%',xs.tot+totW-6,mid); g.textAlign='left';
+    y+=RH;
+  });
+  // pie
+  y+=26; g.font=`14px ${SANS}`;
+  const leg=[['#ff5d6c','menos de 50%'],['#ffc048','50 – 99%'],['#2ecc8f','cumple (100%)']];
+  let lx=P; for(const [cl,t] of leg){ rrect(g,lx,y-7,14,14,4); g.fillStyle=cl; g.fill(); g.fillStyle='#b8cbef'; g.fillText(t,lx+22,y); lx+=g.measureText(t).width+60; }
+  g.fillStyle='#8aa3cf'; g.font=`13px ${SANS}`;
+  g.fillText('Mina: ataques hechos / fases evaluadas · Exploración y Brumarina: puntaje contra la cuota por jugador · Total: promedio de los eventos',P,y+30);
+  g.textAlign='right'; g.fillStyle='#5f7cb3'; g.fillText('SSTeam · Participación del clan',W-P,y+56); g.textAlign='left';
+  return c;
+}
+document.getElementById('dlRank').onclick=()=>{
+  const c=drawRanking(); if(!c){ toast('Aún no hay datos para el ranking'); return; }
+  c.toBlob(b=>{ const a=document.createElement('a'); a.download=`ranking-participacion-${stamp()}.png`; a.href=URL.createObjectURL(b); a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),5000); toast('Imagen descargada ✅'); },'image/png');
+};
+
+// ====== Miembros ======
+function renderMembers(){
+  document.getElementById('memberCount').textContent=`${state.roster.length} miembros. Puedes corregir el nombre tocándolo.`;
+  document.getElementById('memberTable').innerHTML='<tr><th>Color</th><th>Nombre</th><th>También reconocido como</th><th></th></tr>'+
+    sortedRoster().map(m=>`<tr class="member-row" data-m="${m.id}"><td><input type="color" value="${mcol(m)}" data-a="color" style="width:42px;height:32px;padding:2px"></td><td><input value="${esc(m.name)}" data-a="name"></td>
+      <td class="small">${m.aliases.map((a,i)=>`<span class="tag">${esc(a)} <a href="#" data-al="${i}" style="color:var(--bad);text-decoration:none">✕</a></span> `).join('')}<button class="btn sec small" data-a="alias" style="padding:2px 7px">+ apodo</button></td>
+      <td><button class="btn danger small" data-a="del">Quitar</button></td></tr>`).join('');
+}
+document.getElementById('memberTable').addEventListener('change',e=>{
+  const tr=e.target.closest('[data-m]'); if(!tr) return; const m=member(tr.dataset.m);
+  if(e.target.dataset.a==='color'){ m.color=e.target.value; save(); toast('Color guardado'); return; }
+  if(e.target.dataset.a!=='name') return;
+  if(e.target.value.trim()){ m.name=e.target.value.trim(); save(); renderAll(); }
+});
+document.getElementById('memberTable').addEventListener('click',e=>{
+  const tr=e.target.closest('[data-m]'); if(!tr) return; const m=member(tr.dataset.m);
+  if(e.target.dataset.al!=null){ e.preventDefault(); m.aliases.splice(+e.target.dataset.al,1); save(); renderMembers(); }
+  if(e.target.dataset.a==='alias'){
+    const v=prompt(`Otro nombre con el que aparece ${m.name} en el juego:`);
+    const al=v&&coreName(v); if(al&&al.length>=2&&!m.aliases.includes(al)){ m.aliases.push(al); save(); renderMembers(); toast('Apodo agregado'); }
+    return;
+  }
+  if(e.target.dataset.a==='del' && confirm(`¿Quitar a ${m.name} del clan?`)){ state.roster=state.roster.filter(x=>x.id!==m.id); save(); renderAll(); }
+});
+document.getElementById('addMember').onclick=()=>{
+  const i=document.getElementById('newName'), n=i.value.trim(); if(!n) return;
+  state.roster.push({id:uid(),name:n,aliases:[]}); i.value=''; save(); renderAll(); toast('Miembro agregado');
+};
+document.getElementById('exportJson').onclick=()=>{
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(state,null,1)],{type:'application/json'}));
+  a.download=`respaldo-participacion-${stamp()}.json`; a.click();
+  state.lastBackup=Date.now(); save(); toast('Respaldo descargado ✅');
+};
+document.getElementById('importJson').onclick=()=>document.getElementById('importFile').click();
+document.getElementById('importFile').onchange=async e=>{
+  const f=e.target.files[0]; if(!f) return;
+  try{ const s=JSON.parse(await f.text()); if(!s.roster||!s.batches) throw 0; state=s; save(); renderAll(); toast('Respaldo importado'); }
+  catch(_){ toast('Ese archivo no es un respaldo válido'); }
+  e.target.value='';
+};
+document.getElementById('resetAll').onclick=()=>{
+  if(!confirm('¿Borrar TODOS los datos (capturas, correcciones y lista del clan)? Esto no se puede deshacer.')) return;
+  state=freshState(); session.length=0; save(); renderBatches(); renderAll();
+};
+
+// ====== General ======
+function copy(text){
+  const done=()=>toast('Copiado ✅ — pégalo en WhatsApp o en el chat del clan');
+  if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done,()=>fallback());
+  else fallback();
+  function fallback(){ const t=document.createElement('textarea'); t.value=text; document.body.appendChild(t); t.select(); try{document.execCommand('copy');done();}catch(_){prompt('Copia la lista:',text);} t.remove(); }
+}
+function renderPeriodInfo(){
+  const ph=minaPhaseAt(new Date());
+  document.getElementById('periodInfo').innerHTML=
+    `🌙 Mina: se guarda en la semana del <b>${fmtDate(ui.minaWeek)}</b> (cámbiala en la pestaña Mina). La ronda se detecta por la pestaña seleccionada en la captura; sin pestañas = Clasificación.${ph?` Ahora mismo está en curso: <b>${MINA_PHASES.find(p=>p.id===ph).name}</b>.`:''}<br>`+
+    `🗺️ Exploración y 💎 Brumarina: se guardan en la temporada actual de 25 días.`;
+}
+// Buscador compartido por las tablas (filtra sin volver a dibujar)
+function applySearch(root){
+  const q=coreName(ui.q||'');
+  root.querySelectorAll('input[data-search]').forEach(i=>{ if(i.value!==ui.q) i.value=ui.q; });
+  root.querySelectorAll('tr[data-n],.wb[data-n],.mcard[data-n]').forEach(tr=>{ tr.style.display=!q||tr.dataset.n.includes(q)?'':'none'; });
+}
+document.addEventListener('input',e=>{ if(e.target.matches('input[data-search]')){ ui.q=e.target.value; applySearch(e.target.closest('section')); } });
+
+// ---- Historial y tendencia (progreso o retroceso) ----
+function minaWeeks(){
+  const set=new Set(state.batches.filter(b=>b.event==='mina').map(b=>b.period));
+  for(const k in state.manual){ const [ev,per]=k.split('|'); if(ev==='mina') set.add(per); }
+  return [...set].sort();
+}
+function weekStat(week,id,md,ph){
+  md=md||minaWeek(week); let pts=0,done=0,ev=0;
+  for(const p of MINA_PHASES.filter(x=>!ph||ph==='all'||x.id===ph)){ if(md[p.id].evaluated) ev++; const s=md[p.id].scores[id]; if(s&&s.score>0){ pts+=s.score; done++; } }
+  return {week,pts,done,ev,att:ev?done/ev:0};
+}
+function playerHistory(id,ph){ return minaWeeks().filter(w=>!ph||ph==='all'||minaWeek(w)[ph].evaluated).map(w=>weekStat(w,id,null,ph)); }
+const kfmt=v=>v>=1000?(Math.round(v/100)/10)+'k':String(v);
+// etiqueta de semana; en rondas agrega el debuff del rival (cada ronda es distinta)
+function weekLabel(w,ph){ const c=(ph&&ph[0]==='r')?roundCfg(w,ph):null; return fmtDate(w)+(c&&c.rivalMedals?` · ${kfmt(c.rivalMedals)}`:''); }
+// pendiente de la recta (mínimos cuadrados) normalizada: >0 sube, <0 baja
+function slope(vals){ const n=vals.length; if(n<2) return 0; const mx=(n-1)/2, my=vals.reduce((a,b)=>a+b,0)/n;
+  let num=0,den=0; vals.forEach((v,i)=>{ num+=(i-mx)*(v-my); den+=(i-mx)**2; }); return my? (num/den)/my : (num/den>0?1:num/den<0?-1:0); }
+function trendTag(vals){
+  if(vals.length<2) return '<span class="pill s-none">sin historial</span>';
+  const sl=slope(vals.slice(-6));
+  return sl>0.05?'<span class="pill s-ok">📈 Progresa</span>':sl<-0.05?'<span class="pill s-bad">📉 Retrocede</span>':'<span class="pill s-mid">➖ Estable</span>';
+}
+function attColor(a){ return a>=1?'#2ecc8f':a>0?'#ffc048':'#ff5d6c'; }
+// Gráfica de línea en SVG: puntos [{x:'etiqueta', y:valor, c:color}]
+function lineChart(pts,{w=520,h=190,unit='',lc='#7cc4ff',zero=true}={}){
+  if(!pts.length) return '<div class="small muted">Sin datos todavía.</div>';
+  const P={l:52,r:14,t:14,b:30}, iw=w-P.l-P.r, ih=h-P.t-P.b;
+  const ys=pts.map(p=>p.y), mx=Math.max(1,...ys), mn=Math.min(...ys);
+  let lo=0, hi;
+  if(zero){ const st=Math.ceil(mx/4/(10**Math.floor(Math.log10(mx/4||1))))*(10**Math.floor(Math.log10(mx/4||1))); hi=st*4||mx; }
+  else { const span=Math.max(mx-mn,mx*0.02), mag=10**Math.floor(Math.log10(span/4||1)), st=Math.ceil(span*1.4/4/mag)*mag; lo=Math.max(0,Math.floor((mn-span*0.2)/st)*st); hi=lo+st*4; while(hi<mx) hi+=st; }
+  const nice=hi-lo;
+  const X=i=>P.l+(pts.length===1?iw/2:i*iw/(pts.length-1)), Y=v=>P.t+ih-((v-lo)/nice)*ih;
+  let g='';
+  for(let k=0;k<=4;k++){ const v=lo+nice*k/4, y=Y(v); g+=`<line x1="${P.l}" x2="${w-P.r}" y1="${y}" y2="${y}" stroke="rgba(159,182,224,.15)"/><text x="${P.l-6}" y="${y+4}" text-anchor="end" font-size="10" fill="#9fb6e0">${nf(Math.round(v))}</text>`; }
+  const path=pts.map((p,i)=>`${i?'L':'M'}${X(i)},${Y(p.y)}`).join(' ');
+  const area=pts.length>1?`<path d="${path} L${X(pts.length-1)},${Y(lo)} L${X(0)},${Y(lo)} Z" fill="url(#gfill)"/>`:'';
+  const step=Math.ceil(pts.length/8);
+  const labels=pts.map((p,i)=>i%step===0||i===pts.length-1?`<text x="${X(i)}" y="${h-8}" text-anchor="middle" font-size="10" fill="#9fb6e0">${p.x}</text>`:'').join('');
+  const dots=pts.map((p,i)=>`<circle cx="${X(i)}" cy="${Y(p.y)}" r="4.5" fill="${p.c||'#7cc4ff'}" stroke="#0b1f45" stroke-width="2"><title>${p.x}: ${nf(p.y)}${unit}${p.t?' · '+p.t:''}</title></circle>`).join('');
+  return `<svg viewBox="0 0 ${w} ${h}" width="100%" style="max-width:${w}px;display:block">
+    <defs><linearGradient id="gfill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${lc}" stop-opacity=".35"/><stop offset="1" stop-color="${lc}" stop-opacity="0"/></linearGradient></defs>
+    ${g}${area}<path d="${path}" fill="none" stroke="${lc}" stroke-width="2.5" stroke-linejoin="round"/>${dots}${labels}</svg>`;
+}
+// Varias series en una gráfica: [{name,color,vals:[número|null]}]
+function multiChart(series,labels,{w=520,h=200,suf='',ref=null}={}){
+  const P={l:52,r:12,t:12,b:30}, iw=w-P.l-P.r, ih=h-P.t-P.b, n=labels.length;
+  const all=series.flatMap(s=>s.vals.filter(v=>v!=null)); if(!all.length) return '<div class="small muted">Sin datos.</div>';
+  const mx=Math.max(1,...all,ref||0), mag=10**Math.floor(Math.log10(mx/4||1)), st=Math.ceil(mx/4/mag)*mag, top=st*4;
+  const X=i=>P.l+(n===1?iw/2:i*iw/(n-1)), Y=v=>P.t+ih-(v/top)*ih;
+  let g=''; for(let k=0;k<=4;k++){ const v=st*k, y=Y(v); g+=`<line x1="${P.l}" x2="${w-P.r}" y1="${y}" y2="${y}" stroke="rgba(159,182,224,.15)"/><text x="${P.l-6}" y="${y+4}" text-anchor="end" font-size="10" fill="#9fb6e0">${nf(v)}${suf}</text>`; }
+  if(ref!=null){ const y=Y(ref); g+=`<line x1="${P.l}" x2="${w-P.r}" y1="${y}" y2="${y}" stroke="#2ecc8f" stroke-dasharray="5 4"/><text x="${w-P.r}" y="${y-4}" text-anchor="end" font-size="10" fill="#2ecc8f">meta</text>`; }
+  labels.forEach((l,i)=>{ g+=`<text x="${X(i)}" y="${h-8}" text-anchor="middle" font-size="10" fill="#9fb6e0">${l}</text>`; });
+  for(const s of series){ let d='',pen=false; s.vals.forEach((v,i)=>{ if(v==null){pen=false;return;} d+=`${pen?'L':'M'}${X(i)},${Y(v)} `; pen=true; });
+    g+=`<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2.3"/>`+s.vals.map((v,i)=>v==null?'':`<circle cx="${X(i)}" cy="${Y(v)}" r="3.5" fill="${s.color}"><title>${s.name} · ${labels[i]}: ${nf(v)}${suf}</title></circle>`).join(''); }
+  return `<svg viewBox="0 0 ${w} ${h}" width="100%" style="max-width:${w}px;display:block">${g}</svg>
+    <div class="row small" style="gap:12px">${series.map(s=>`<span><i class="mdot" style="background:${s.color}"></i>${s.name}</span>`).join('')}</div>`;
+}
+function sparkline(vals,cols,lc='#7cc4ff'){
+  const w=120,h=30; if(!vals.length) return '';
+  const max=Math.max(1,...vals), X=i=>vals.length===1?w/2:4+i*(w-8)/(vals.length-1), Y=v=>h-4-(v/max)*(h-8);
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><path d="${vals.map((v,i)=>`${i?'L':'M'}${X(i)},${Y(v)}`).join(' ')}" fill="none" stroke="${lc}" stroke-width="2"/>${vals.map((v,i)=>`<circle cx="${X(i)}" cy="${Y(v)}" r="2.6" fill="${cols[i]}"/>`).join('')}</svg>`;
+}
+// Avance dentro de la temporada (Exploración / Brumarina) según la fecha de cada captura
+function seasonHistory(ev,id){
+  const season=currentSeason(ev), byDay=new Map();
+  for(const b of state.batches){ if(b.event!==ev||b.period!==season) continue;
+    for(const r of b.rows){ if(r.memberId!==id||r.score==null) continue; const d=ymd(new Date(b.ts)); byDay.set(d,Math.max(byDay.get(d)||0,r.score)); } }
+  let best=0; return [...byDay.keys()].sort().map(d=>{ best=Math.max(best,byDay.get(d)); return {x:fmtDate(d),y:best}; });
+}
+// Gráfica con TODOS los jugadores: una línea por jugador, color según su tendencia
+const TREND_COL={up:'#2ecc8f',down:'#ff5d6c',flat:'#9fb6e0'};
+function trendKey(sl){ return sl>0.05?'up':sl<-0.05?'down':'flat'; }
+function allPlayersChart(rows,weeks,tp){
+  const w=820,h=330,P={l:52,r:120,t:16,b:30}, iw=w-P.l-P.r, ih=h-P.t-P.b, n=weeks.length;
+  const max=Math.max(1,...rows.flatMap(r=>r.vals));
+  const mag=10**Math.floor(Math.log10(max/4)), stepv=Math.ceil(max/4/mag)*mag, top=stepv*4;
+  const X=i=>P.l+(n===1?iw/2:i*iw/(n-1)), Y=v=>P.t+ih-(v/top)*ih;
+  const hl=ui.hl||new Set();
+  let g='';
+  for(let k=0;k<=4;k++){ const v=stepv*k, y=Y(v); g+=`<line x1="${P.l}" x2="${P.l+iw}" y1="${y}" y2="${y}" stroke="rgba(159,182,224,.15)"/><text x="${P.l-6}" y="${y+4}" text-anchor="end" font-size="11" fill="#9fb6e0">${nf(v)}</text>`; }
+  weeks.forEach((wk,i)=>{ g+=`<text x="${X(i)}" y="${h-8}" text-anchor="middle" font-size="11" fill="#9fb6e0">${weekLabel(wk,tp)}</text>`; });
+  const line=(r,strong)=>{ const c=ui.colorMode==='trend'?TREND_COL[trendKey(r.sl)]:mcol(r.m), d=r.vals.map((v,i)=>`${i?'L':'M'}${X(i)},${Y(v)}`).join(' ');
+    return `<g class="pline ${strong?'hl':''}" data-hl="${r.m.id}"><title>${esc(r.m.name)}: ${r.vals.map(nf).join(' → ')} pts</title>
+      <path d="${d}" fill="none" stroke="${c}" stroke-width="${strong?3.5:1.6}" stroke-opacity="${strong?1:hl.size?.18:.55}" stroke-linejoin="round"/>
+      ${r.vals.map((v,i)=>`<circle cx="${X(i)}" cy="${Y(v)}" r="${strong?4.5:2.6}" fill="${c}" fill-opacity="${strong?1:hl.size?.2:.8}"/>`).join('')}
+      ${strong?`<text x="${X(n-1)+8}" y="${Y(r.vals[n-1])+4}" font-size="12" font-weight="700" fill="${c}">${esc(r.m.name.length>14?r.m.name.slice(0,13)+'…':r.m.name)}</text>`:''}</g>`; };
+  const normal=rows.filter(r=>!hl.has(r.m.id)).map(r=>line(r,false)).join('');
+  const strong=rows.filter(r=>hl.has(r.m.id)).map(r=>line(r,true)).join('');
+  return `<svg viewBox="0 0 ${w} ${h}" width="100%" style="display:block;min-width:560px">${g}${normal}${strong}</svg>`;
+}
+// Barras con el cambio de cada jugador contra la semana anterior
+function changeBars(rows){
+  const list=rows.filter(r=>r.d!=null).sort((a,b)=>b.d-a.d); if(!list.length) return '';
+  const maxd=Math.max(1,...list.map(r=>Math.abs(r.d)));
+  return `<div class="cbars">${list.map(r=>{ const pct=Math.abs(r.d)/maxd*50, up=r.d>=0;
+    return `<div class="cb"><span class="cbn pl" data-player="${r.m.id}">${esc(r.m.name)}</span>
+      <div class="cbt"><i style="${up?`left:50%;width:${pct}%;background:#2ecc8f`:`right:50%;width:${pct}%;background:#ff5d6c`}"></i></div>
+      <b style="color:${up?'#2ecc8f':'#ff5d6c'}">${up?'+':'−'}${nf(Math.abs(r.d))}</b></div>`; }).join('')}</div>`;
+}
+document.addEventListener('click',e=>{
+  const c=e.target.closest('[data-hl]'); if(!c) return;
+  ui.hl=ui.hl||new Set(); const id=c.dataset.hl; ui.hl.has(id)?ui.hl.delete(id):ui.hl.add(id); renderMinaTrend();
+});
+// Gráfica pequeña individual (una por jugador)
+function miniChart(vals,cols,labels,lc='#7cc4ff'){
+  const w=260,h=96,P={l:6,r:6,t:10,b:18}, iw=w-P.l-P.r, ih=h-P.t-P.b, n=vals.length;
+  const max=Math.max(1,...vals), X=i=>P.l+(n===1?iw/2:i*iw/(n-1)), Y=v=>P.t+ih-(v/max)*ih;
+  const d=vals.map((v,i)=>`${i?'L':'M'}${X(i)},${Y(v)}`).join(' ');
+  return `<svg viewBox="0 0 ${w} ${h}" width="100%" style="display:block">
+    <line x1="${P.l}" x2="${w-P.r}" y1="${Y(0)}" y2="${Y(0)}" stroke="rgba(159,182,224,.2)"/>
+    ${n>1?`<path d="${d} L${X(n-1)},${Y(0)} L${X(0)},${Y(0)} Z" fill="${lc}" fill-opacity=".16"/>`:''}
+    <path d="${d}" fill="none" stroke="${lc}" stroke-width="2.2"/>
+    ${vals.map((v,i)=>`<circle cx="${X(i)}" cy="${Y(v)}" r="3.2" fill="${cols[i]}"><title>${labels[i]}: ${nf(v)} pts</title></circle>`).join('')}
+    <text x="${P.l}" y="${h-4}" font-size="10" fill="#9fb6e0">${labels[0]||''}</text>
+    <text x="${w-P.r}" y="${h-4}" font-size="10" fill="#9fb6e0" text-anchor="end">${n>1?labels[n-1]:''}</text></svg>`;
+}
+// ====== Fase de medallas (Clasificación: lunes 9pm → miércoles 9am) ======
+// El juego solo cuenta las medallas de los 30 mejores del clan (80,744 = top 30 de la tabla)
+function topN(){ return state.config.minaTop||30; }
+function medalsOf(week){ const sc=minaWeek(week).clasif.scores; const v=state.roster.map(m=>({id:m.id,v:(sc[m.id]||{}).score||0})).sort((a,b)=>b.v-a.v);
+  const N=topN(), cnt=v.slice(0,N), all=v.reduce((t,x)=>t+x.v,0);
+  return {t:cnt.reduce((t,x)=>t+x.v,0), all, n:v.filter(x=>x.v>0).length, cut:(v[N-1]||{}).v||0, inTop:new Set(cnt.filter(x=>x.v>0).map(x=>x.id)), sc}; }
+function levelOf(week){ const L=state.minaLevel||{}; if(L[week]!=null) return L[week]; const prev=Object.keys(L).filter(w=>w<week).sort().pop(); return prev?L[prev]:null; }
+function renderMinaMedals(){
+  const box=document.getElementById('minaMedals'); if(!box) return;
+  const wk=ui.minaWeek, cur=medalsOf(wk), weeks=minaWeeks().filter(w=>minaWeek(w).clasif.evaluated);
+  const prevW=weeks.filter(w=>w<wk).pop(), prev=prevW?medalsOf(prevW):null;
+  const rec=weeks.reduce((b,w)=>{ const t=medalsOf(w).t; return t>b.t?{t,w}:b; },{t:0,w:null});
+  const lvl=levelOf(wk), goal=(state.minaGoal||{})[wk]??state.config.minaGoal??null;
+  const win=minaWindow(wk,'clasif'), now=new Date(), left=win.end-now, running=now>=win.start&&left>0;
+  // mejor marca previa de cada jugador en la Clasificación (semanas anteriores)
+  const best={}; for(const w of weeks.filter(w=>w<wk)){ const sc=minaWeek(w).clasif.scores; for(const id in sc){ best[id]=Math.max(best[id]||0,sc[id].score||0); } }
+  const pot=state.roster.map(m=>Math.max((cur.sc[m.id]||{}).score||0,best[m.id]||0)).sort((a,b)=>b-a).slice(0,topN()).reduce((t,v)=>t+v,0);
+  // con ticket de sobrecarga en ataque, cada jugador puede ~duplicar sus medallas
+  const ovl=cur.t*2; // sobrecarga: el top 30 actual duplica sus medallas
+  const below=state.roster.map(m=>({m,c:(cur.sc[m.id]||{}).score||0,b:best[m.id]||0})).filter(x=>x.b>x.c).sort((a,b)=>(b.b-b.c)-(a.b-a.c));
+  const top=state.roster.map(m=>({m,v:(cur.sc[m.id]||{}).score||0})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v);
+  const d=prev?cur.t-prev.t:null, need=goal?Math.max(0,goal-cur.t):null;
+  const hist=weeks.map(w=>({x:fmtDate(w),y:medalsOf(w).t,c:w===rec.w?'#ffd166':'#7cc4ff',t:levelOf(w)!=null?'dificultad '+levelOf(w):''}));
+  box.innerHTML=`
+    <div class="row"><h3 class="grow" style="margin:0">🏅 Fase de medallas · semana del ${fmtDate(wk)}</h3>
+      <span class="small muted">Clasificación: ${fmtWhen(win.start)} → ${fmtWhen(win.end)}</span></div>
+    ${running?`<div class="alert warn" style="margin:8px 0">⏳ La fase está abierta: quedan <b>${fmtLeft(left)}</b>.${need?` Para la meta faltan <b>${nf(need)}</b> medallas (≈ ${nf(Math.ceil(need/Math.max(1,left/36e5)))} por hora).`:''}</div>`:''}
+    <div class="stats" style="margin-top:8px">
+      <div class="stat"><span class="small muted">Medallas del clan (top ${topN()})</span><b style="color:var(--accent2)">${nf(cur.t)}</b><span class="small muted">suma de los ${topN()} mejores (solo ellos cuentan)</span></div>
+      <div class="stat"><span class="small muted">✂️ Corte del top ${topN()}</span><b style="color:var(--warn)">${nf(cur.cut)}</b><span class="small muted">lo mínimo para que cuenten tus medallas</span></div>
+      <div class="stat"><span class="small muted">vs semana anterior</span><b style="color:${d==null?'var(--none)':d>=0?'var(--ok)':'var(--bad)'}">${d==null?'—':(d>=0?'▲ ':'▼ ')+nf(Math.abs(d))}</b><span class="small muted">${prev?`antes ${nf(prev.t)}`:'sin semana anterior'}</span></div>
+      <div class="stat"><span class="small muted">🗡️ Nuestro jefe exige</span><b style="color:#ff8a5c">${cur.t?nf(emblemsFor(cur.t)):'—'}</b><span class="small muted">emblemas a cada rival en las 3 rondas${cur.t?(()=>{ const nx=MEDAL_STEPS.find(x=>x[0]>cur.t); return nx?` · con ${nf(nx[0]-cur.t)} medallas más exigiría ${nf(nx[1])}`:` · arriba de 87,000 (${emblemsInfo(cur.t).src})`; })():''}</span></div>
+      <div class="stat"><span class="small muted">🏆 Récord del clan</span><b style="color:#ffd166">${nf(rec.t)}</b><span class="small muted">${rec.w?`semana del ${fmtDate(rec.w)}`:''}${rec.w&&rec.w!==wk&&rec.t>cur.t?` · faltan ${nf(rec.t-cur.t)}`:rec.w===wk?' · ¡esta semana!':''}</span></div>
+      <div class="stat"><span class="small muted">Dificultad</span><b><input type="number" min="1" value="${lvl??''}" placeholder="?" data-mlevel style="width:70px;font-size:18px;font-weight:700"></b><span class="small muted">de esta semana</span></div>
+      <div class="stat"><span class="small muted">Meta para subir</span><b><input type="number" min="0" step="100" value="${goal??''}" placeholder="medallas" data-mgoal style="width:110px;font-size:16px;font-weight:700"></b>
+        <span class="small muted">${goal?(need?`faltan ${nf(need)}`:'✅ ¡meta alcanzada!'):'escríbela cuando la sepas'}</span></div>
+      <div class="stat"><span class="small muted">⚡ Con sobrecarga (×2)</span><b style="color:#ffd166">${nf(ovl)}</b><span class="small muted">si el top ${topN()} actual usa el ticket (${nf(cur.t)} × 2)</span></div>
+      <div class="stat"><span class="small muted">Potencial (top ${topN()})</span><b style="color:var(--ok)">${nf(pot)}</b><span class="small muted">si cada quien iguala su mejor marca${pot>cur.t?` (+${nf(pot-cur.t)})`:''}</span></div>
+    </div>
+    ${goal?`<div class="bar" style="height:12px;margin-top:10px"><i style="width:${Math.min(100,cur.t/goal*100)}%;background:linear-gradient(90deg,var(--accent),var(--ok))"></i></div>
+      <div class="small muted" style="margin-top:4px">${Math.round(Math.min(1,cur.t/goal)*100)}% de la meta de ${nf(goal)} medallas para subir de dificultad.</div>`:''}
+    ${hist.length>1?`<h3>📈 Medallas por semana</h3>${lineChart(hist,{unit:' medallas',zero:false})}<div class="small muted">El punto dorado es el récord.</div>`:''}
+    <div class="hero" style="margin-top:10px">
+      <div class="evc"><h3 style="font-size:16px">⬆️ Pueden aportar más</h3>
+        <div class="small muted">Van por debajo de su mejor marca en la Clasificación.</div>
+        ${below.length?below.slice(0,10).map(x=>`<div class="kv"><span>${dot(x.m)}<span class="pl" data-player="${x.m.id}">${esc(x.m.name)}</span></span><b>${nf(x.c)} / ${nf(x.b)} <span style="color:var(--warn)">+${nf(x.b-x.c)}</span></b></div>`).join(''):'<div class="small" style="color:var(--ok)">Todos están en su mejor marca o arriba. 💪</div>'}
+      </div>
+      <div class="evc"><h3 style="font-size:16px">🥇 Mayor aporte</h3>
+        <div class="small muted">% de las medallas del clan esta semana.</div>
+        ${top.slice(0,10).map(x=>`<div class="kv"><span>${dot(x.m)}<span class="pl" data-player="${x.m.id}">${esc(x.m.name)}</span></span><b>${nf(x.v)} <span class="muted">${cur.t?(x.v/cur.t*100).toFixed(1):0}%</span></b></div>`).join('')||'<div class="small muted">Sin datos.</div>'}
+      </div>
+      <div class="evc"><h3 style="font-size:16px">✂️ Fuera del top ${topN()}</h3>
+        <div class="small muted">Sus medallas aún no cuentan: necesitan pasar de <b>${nf(cur.cut)}</b>.</div>
+        ${(()=>{ const out=state.roster.filter(m=>!cur.inTop.has(m.id)).map(m=>({m,v:(cur.sc[m.id]||{}).score||0})).sort((a,b)=>b.v-a.v);
+          return out.length?out.map(x=>`<div class="kv"><span>${dot(x.m)}<span class="pl" data-player="${x.m.id}">${esc(x.m.name)}</span></span><b>${x.v?nf(x.v):'<span style="color:var(--bad)">no atacó</span>'} ${x.v?`<span style="color:var(--warn)">le faltan ${nf(cur.cut-x.v+1)}</span>`:''}</b></div>`).join(''):'<div class="small muted">—</div>'; })()}
+      </div>
+    </div>
+    <details style="margin-top:10px"><summary class="small" style="cursor:pointer"><b>📋 Tabla medallas → emblemas (hasta 125,000)</b></summary>
+      ${(()=>{ const rows=[]; for(const [m,e] of MEDAL_STEPS) if(m>=70000) rows.push([m,e,'tabla']);
+        for(let m=TABLE_MAX+3500;m<=125000;m+=3500){ const i=emblemsInfo(m); rows.push([m,i.e,i.src]); }
+        const nextOf=i=>rows[i+1]?nf(rows[i+1][0]-1):'125,000';
+        return `<table style="margin-top:6px;max-width:520px"><tr><th>Medallas</th><th class="c">Emblemas</th><th>Origen</th></tr>${rows.map((r,i)=>`<tr><td>${nf(r[0])} – ${nextOf(i)}</td><td class="c"><b>${nf(r[1])}</b></td><td class="small" style="color:${r[2]==='tabla'?'var(--ok)':r[2]==='aprendido'?'var(--accent2)':'var(--warn)'}">${r[2]==='tabla'?'tabla oficial':r[2]==='aprendido'?'confirmado en el juego':'estimado (+500 c/3,500)'}</td></tr>`).join('')}</table>`; })()}
+    </details>
+    ${(state.learnedSteps||[]).length?`<div class="small" style="margin-top:8px">🧠 <b>Aprendido del juego</b> (arriba de 87,000 o distinto a la tabla): ${learnedSteps().map(([m,e])=>`<span class="tag">${nf(m)} → ${nf(e)} <a href="#" data-unlearn="${m}" style="color:var(--bad);text-decoration:none">✕</a></span>`).join(' ')}</div>`:''}
+    <div class="small muted" style="margin-top:8px">Solo cuentan los <input type="number" min="1" max="50" value="${topN()}" data-mtop style="width:56px"> mejores del clan (comprobado con la tabla: top 30 = 80,744).</div>`;
+}
+document.addEventListener('change',e=>{
+  if(e.target.matches('[data-mlevel]')){ state.minaLevel=state.minaLevel||{}; const v=e.target.value.trim(); if(v==='') delete state.minaLevel[ui.minaWeek]; else state.minaLevel[ui.minaWeek]=+v; save(); renderMinaMedals(); }
+  if(e.target.matches('[data-mtop]')){ state.config.minaTop=Math.max(1,+e.target.value||30); save(); renderMinaMedals(); }
+  if(e.target.matches('[data-mgoal]')){ state.minaGoal=state.minaGoal||{}; const v=e.target.value.trim(); if(v==='') delete state.minaGoal[ui.minaWeek]; else { state.minaGoal[ui.minaWeek]=+v; state.config.minaGoal=+v; } save(); renderMinaMedals(); }
+});
+// la tabla de la semana actual ya trae la dificultad 16
+(function(){ state.minaLevel=state.minaLevel||{}; if(state.minaLevel['2026-11-30']==null&&!(state.seeded||{})['nivel16']){ state.minaLevel['2026-11-30']=16; state.seeded=state.seeded||{}; state.seeded['nivel16']=true; try{ localStorage.setItem(KEY,JSON.stringify(state)); }catch(e){} } })();
+// ====== Rondas: defensa contra el jefe del clan rival ======
+// Emblemas que hacemos = suma de los 30 mejores de la ronda. La meta depende de las medallas del rival.
+// ====== Tabla medallas → emblemas (garrytools.com/lunar/boss) ======
+// Las medallas de la Fase 1 (lunes a miércoles) de un clan fijan, para las 3 rondas, cuántos emblemas
+// necesita el OTRO clan para defenderse de su jefe. [desde estas medallas, emblemas]
+const MEDAL_STEPS=[[40,1320],[240,1440],[450,1620],[700,1800],[950,2100],[1200,2400],[1570,2700],[1920,3000],[2270,3300],[2620,3600],[3080,3900],[3480,4200],[3800,4500],[4130,4800],[4600,5160],[5000,5580],[5500,6000],[6100,6360],[6500,6780],[7000,7200],[7600,7560],[8100,7980],[8600,8400],[9100,8760],[9600,9180],[10100,9600],[10600,9960],[11100,10380],[11600,10800],[12100,11200],[12600,11600],[13100,12000],[13800,12400],[15300,12800],[16800,13200],[18500,13600],[21000,14000],[24000,14400],[27500,14800],[33000,15200],[38500,15600],[45500,16100],[49000,16600],[52000,17100],[56000,17600],[59500,18100],[62500,18600],[66500,19100],[70000,19600],[73000,20100],[77000,20600],[80500,21100],[83500,21600],[87000,22100]];
+// Arriba de 87,000 la página ya no dice nada. Los últimos escalones suben +500 emblemas cada 3,500 medallas
+// (77k→20,600 · 80.5k→21,100 · 83.5k→21,600 · 87k→22,100); se usa ese patrón como ESTIMADO
+// hasta que la app aprenda datos reales del juego (medallas del rival + meta que pidió el juego).
+const TABLE_MAX=87000;
+function learnedSteps(){ return (state.learnedSteps||[]).slice().sort((a,b)=>a[0]-b[0]); }
+function emblemsInfo(medals){
+  if(!(medals>0)) return {e:0,src:'none'};
+  if(medals<=TABLE_MAX){ let e=MEDAL_STEPS[0][1]; for(const [m,v] of MEDAL_STEPS){ if(medals>=m) e=v; else break; } return {e,src:'tabla'}; }
+  const L=learnedSteps().filter(x=>x[0]>TABLE_MAX&&x[0]<=medals);
+  const est=22100+Math.floor((medals-TABLE_MAX)/3500)*500;
+  if(L.length){ const [lm,le]=L[L.length-1]; // dato real más cercano por debajo; si el patrón da más, se respeta el patrón desde ese punto
+    const e=Math.max(le, est); return {e,src:medals===lm||e===le&&emblemsInfo(lm).e===le&&Math.floor((medals-TABLE_MAX)/3500)===Math.floor((lm-TABLE_MAX)/3500)?'aprendido':'estimado',from:lm}; }
+  return {e:est,src:'estimado'};
+}
+function emblemsFor(medals){ return emblemsInfo(medals).e; }
+// Aprender: si en una ronda tenemos las medallas del rival y la meta que pidió el juego, se guarda el par
+function learnPair(medals,emb){ if(!(medals>0&&emb>0)) return; if(medals<=TABLE_MAX&&emblemsInfo(medals).e===emb) return;
+  state.learnedSteps=(state.learnedSteps||[]).filter(x=>x[0]!==medals); state.learnedSteps.push([medals,emb]); }
+// al revés: con la meta que pide el juego, el rango de medallas que debe tener el clan
+function medalsRangeFor(emb){ const i=MEDAL_STEPS.findIndex(x=>x[1]===emb); if(i<0) return null; const lo=i===0?0:MEDAL_STEPS[i][0], nx=MEDAL_STEPS[i+1]; return [lo, nx?nx[0]-1:null]; }
+function fmtRange(r){ return !r?'':r[1]==null?`${nf(r[0])} o más`:`${nf(r[0])} – ${nf(r[1])}`; }
+// Metas de una ronda: escritas a mano mandan; si no, se calculan con la tabla
+function roundGoals(week,ph){
+  const c=roundCfg(week,ph), riv=rivalsOf(week).find(x=>x.name===c.rival)||{};
+  const rm=+c.rivalMedals||+riv.medals||0, our=medalsOf(week).t;
+  const ri=emblemsInfo(rm), oi=emblemsInfo(our);
+  const baseGoal=+c.goal||ri.e, rivalGoal=+c.rivalGoal||oi.e;
+  return {baseGoal, goalAuto:!+c.goal&&!!baseGoal, goalEst:!+c.goal&&ri.src.includes('estimado'), rm, rivalGoal, rgAuto:!+c.rivalGoal&&!!rivalGoal, rgEst:!+c.rivalGoal&&oi.src.includes('estimado'), our,
+    rmRange:!rm&&+c.goal?medalsRangeFor(+c.goal):null};
+}
+
+// 5 cofres (20%, 30%, 40%, 60%, 80%) y la meta de defensa (100%)
+const CHESTS=[0.2,0.3,0.4,0.6,0.8,1];
+// Clanes rivales de la semana (los 3 del grupo). Si una semana no tiene lista, usa la de la semana anterior.
+function rivalsOf(week){ return ((state.minaRivals||{})[week])||[]; } // cada semana son 3 clanes distintos
+function setRivals(week,list){ state.minaRivals=state.minaRivals||{}; state.minaRivals[week]=list; save(); }
+(function(){ state.seeded=state.seeded||{}; if(state.seeded['rivales-2026-11-30']) return;
+  state.minaRivals=state.minaRivals||{};
+  if(!state.minaRivals['2026-11-30']) state.minaRivals['2026-11-30']=[{name:'追光極境',medals:87000},{name:'Swipers RzR'},{name:'ShadowHeart'}];
+  state.seeded['rivales-2026-11-30']=true; try{ localStorage.setItem(KEY,JSON.stringify(state)); }catch(e){} })();
+// Dato real: Swipers RzR con 87,344 medallas pide 22,100 emblemas (confirma el escalón de 87,000)
+(function(){ if(state.seeded['swipers-87344']) return; state.minaRivals=state.minaRivals||{};
+  const L=state.minaRivals['2026-11-30']||[]; const sw=L.find(x=>/swipers/i.test(x.name)); if(sw&&!sw.medals) sw.medals=87344;
+  state.learnedSteps=(state.learnedSteps||[]).filter(x=>x[0]!==87344); state.learnedSteps.push([87344,22100]);
+  state.seeded['swipers-87344']=true; try{ localStorage.setItem(KEY,JSON.stringify(state)); }catch(e){} })();
+function roundCfg(week,ph){ const r=((state.minaRounds||{})[week]||{})[ph]; return r||{}; }
+function setRoundCfg(week,ph,k,v){ state.minaRounds=state.minaRounds||{}; state.minaRounds[week]=state.minaRounds[week]||{}; const o=state.minaRounds[week][ph]=state.minaRounds[week][ph]||{}; if(v===''||v==null) delete o[k]; else o[k]=v; save(); }
+function topSum(scMap){ const v=state.roster.map(m=>({id:m.id,v:(scMap[m.id]||{}).score||0})).sort((a,b)=>b.v-a.v), N=topN();
+  return {t:v.slice(0,N).reduce((t,x)=>t+x.v,0), cut:(v[N-1]||{}).v||0, inTop:new Set(v.slice(0,N).filter(x=>x.v>0).map(x=>x.id)), n:v.filter(x=>x.v>0).length}; }
+// Cada ronda tiene dos lados (1 punto por cada uno que salga bien):
+//  · Nuestra defensa: nosotros debemos juntar la meta de emblemas contra el jefe rival.
+//  · Nuestro ataque: el rival debe juntar su meta contra NUESTRO jefe; si la alcanza, nuestro ataque fracasa.
+function roundResult(week,ph){
+  const c=roundCfg(week,ph), md=minaWeek(week), t=Math.max(topSum(md[ph].scores).t,+c.ours||0), GG=roundGoals(week,ph), g=GG.baseGoal*(c.overload?2:1);
+  const rg=GG.rivalGoal, re=c.rivalEmblems!=null&&c.rivalEmblems!==''?+c.rivalEmblems:null;
+  const over=new Date()>=minaWindow(week,ph).end;
+  const def=!g?null: t>=g?'ok': over?'fail':'live';
+  const atk=!rg||re==null?null: re>=rg?'fail': over?'ok':'live';
+  const pts=(def==='ok'?1:0)+(atk==='ok'?1:0);
+  return {t,g,rg,re,def,atk,pts,over};
+}
+const RES_TXT={ok:'✅ lograda',fail:'❌ fracasada',live:'⏳ en curso'};
+const ATK_TXT={ok:'✅ exitoso',fail:'❌ fracasado',live:'⏳ en curso'};
+function renderMinaRound(){
+  const box=document.getElementById('minaRound'); if(!box) return;
+  const wk=ui.minaWeek, rounds=['r1','r2','r3'];
+  const ph=rounds.includes(ui.minaPhase)?ui.minaPhase:'r1';
+  const md=minaWeek(wk), sc=md[ph].scores, ts=topSum(sc), cfg=roundCfg(wk,ph); ts.app=ts.t; if(+cfg.ours>ts.t) ts.t=+cfg.ours;
+  const G=roundGoals(wk,ph), baseGoal=G.baseGoal, goal=baseGoal*(cfg.overload?2:1);
+  const w=minaWindow(wk,ph), now=new Date(), left=w.end-now, live=now>=w.start&&left>0;
+  const p=goal?Math.min(1,ts.t/goal):0, need=goal?Math.max(0,goal-ts.t):0;
+  const name=MINA_PHASES.find(x=>x.id===ph).name;
+  const noAtk=state.roster.filter(m=>!(sc[m.id]&&sc[m.id].score>0));
+  const summary=rounds.map(r=>{ const c=roundCfg(wk,r), rr=roundResult(wk,r), t=rr.t, g=rr.g;
+    return `<button class="chip ${r===ph?'on':''}" data-rtab="${r}">${MINA_PHASES.find(x=>x.id===r).name}${g?` · ${t>=g?'✅':Math.round(t/g*100)+'%'}`:''}</button>`; }).join('');
+  box.innerHTML=`
+    <div class="row"><h3 class="grow" style="margin:0">⚔️ Rondas · defensa contra el jefe rival</h3><div class="chips">${summary}</div></div>
+    <div class="small muted" style="margin:6px 0">${name}: ${fmtWhen(w.start)} → ${fmtWhen(w.end)}. Cuentan los emblemas de los ${topN()} mejores (el mejor resultado de cada uno).</div>
+    <div class="row" style="gap:10px;margin:8px 0">
+      <label class="small">Clan rival <select data-rk="rival" style="width:170px">
+        <option value="">${rivalsOf(wk).length?'— elegir —':'— primero agrega los 3 clanes —'}</option>
+        ${(()=>{ const rv=rivalsOf(wk), used=r=>['r1','r2','r3'].filter(x=>x!==ph&&roundCfg(wk,x).rival===r).map(x=>MINA_PHASES.find(p=>p.id===x).name.replace(/ \(.*\)/,''));
+          const names=rv.map(x=>x.name); if(cfg.rival&&!names.includes(cfg.rival)) names.push(cfg.rival);
+          return names.map(n=>{ const u=used(n); return `<option value="${esc(n)}" ${n===cfg.rival?'selected':''}>${esc(n)}${u.length?` (ya en ${u.join(', ')})`:''}</option>`; }).join(''); })()}
+        <option value="__edit">✏️ Editar los 3 clanes…</option></select></label>
+      <label class="small">Medallas del rival <input type="number" data-rk="rivalMedals" value="${cfg.rivalMedals??''}" placeholder="${G.rm?nf(G.rm):G.rmRange?'≈ '+nf(G.rmRange[0]):'ej. 87000'}" style="width:100px"></label>
+      <label class="small">Emblemas para defender <input type="number" data-rk="goal" value="${cfg.goal??''}" placeholder="${G.goalAuto?nf(G.baseGoal)+(G.goalEst?' (estimado)':' (auto)'):'ej. 22100'}" style="width:110px"></label>
+      <label class="small">Nuestros emblemas (lo que dice el juego) <input type="number" data-rk="ours" value="${cfg.ours??''}" placeholder="ej. 11868" style="width:90px"></label>
+      <label class="small">Emblemas del rival (contra nuestro jefe) <input type="number" data-rk="rivalEmblems" value="${cfg.rivalEmblems??''}" placeholder="ej. 17290" style="width:90px"></label>
+      <label class="small">Meta del rival <input type="number" data-rk="rivalGoal" value="${cfg.rivalGoal??''}" placeholder="${G.rgAuto?nf(G.rivalGoal)+' (auto)':'ej. 21100'}" style="width:110px"></label>
+      <label class="small row" style="gap:6px"><input type="checkbox" data-rk="overload" ${cfg.overload?'checked':''}> ⚡ Sobrecarga en defensa <span class="muted">(la meta final se duplica${baseGoal?`: ${nf(baseGoal)} → ${nf(baseGoal*2)}`:''}; los cofres no cambian)</span></label>
+    </div>
+    ${ui.editRivals||!rivalsOf(wk).length?`<div class="alert info"><b>Clanes rivales de la semana del ${fmtDate(wk)}</b> <span class="muted small">(cada semana son 3 clanes distintos)</span>
+      <div class="row" style="margin-top:8px">${[0,1,2].map(i=>{ const r=rivalsOf(wk)[i]||{}; return `<label class="small">Clan ${i+1} <input data-rvn="${i}" value="${esc(r.name||'')}" style="width:150px"></label>
+        <label class="small">sus medallas <input type="number" data-rvm="${i}" value="${r.medals??''}" placeholder="debuff" style="width:90px"></label>`; }).join('')}</div>
+      <div class="row" style="margin-top:8px"><button class="btn small" data-rvsave>Guardar</button><button class="btn sec small" data-rvclose>Cerrar</button></div></div>`:''}
+    <div class="alert info small" style="margin:6px 0">🧮 <b>Cálculo automático con la tabla medallas → emblemas:</b><br>
+      • Nuestras medallas de la Fase 1: <b>${G.our?nf(G.our):'—'}</b> → el rival necesita <b>${G.rivalGoal?nf(G.rivalGoal):'—'}</b> emblemas contra nuestro jefe <span class="muted">(igual en las 3 rondas)</span>${+cfg.rivalGoal&&emblemsFor(G.our)&&+cfg.rivalGoal!==emblemsFor(G.our)?` <span style="color:var(--warn)">· el juego dice ${nf(+cfg.rivalGoal)}, la tabla da ${nf(emblemsFor(G.our))}</span>`:''}.<br>
+      • Medallas de ${esc(cfg.rival||'el rival')}: <b>${G.rm?nf(G.rm):G.rmRange?'entre '+fmtRange(G.rmRange)+' (deducido de su meta)':'—'}</b> → nosotros necesitamos <b>${baseGoal?nf(baseGoal):'—'}</b> emblemas${cfg.overload?' (×2 por sobrecarga)':''}${G.goalEst?' <span style="color:var(--warn)">(estimado: arriba de 87,000 la tabla no llega; escribe la meta que muestra el juego y la app lo aprende)</span>':''}.
+      ${!baseGoal?'<br><span class="muted">Escribe las medallas del rival o la meta que muestra el juego y lo demás se calcula solo.</span>':''}</div>
+    ${live&&goal&&need?`<div class="alert warn">⏳ Ronda abierta: quedan <b>${fmtLeft(left)}</b>. Faltan <b>${nf(need)}</b> emblemas (≈ ${nf(Math.ceil(need/Math.max(1,left/36e5)))} por hora).</div>`:''}
+    <div class="stats">
+      <div class="stat"><span class="small muted">Emblemas (top ${topN()})</span><b style="color:var(--accent2)">${nf(ts.t)}</b><span class="small muted">${+cfg.ours>ts.app?`según el juego · capturas: ${nf(ts.app)}`:`${ts.n} jugadores atacaron`}</span></div>
+      <div class="stat"><span class="small muted">Meta de defensa${cfg.overload?' ⚡×2':''}</span><b>${goal?nf(goal):'—'}</b><span class="small muted">${cfg.rival?esc(cfg.rival):''}${cfg.rivalMedals?` · ${nf(cfg.rivalMedals)} medallas`:''}</span></div>
+      <div class="stat"><span class="small muted">${goal&&!need?'Resultado':'Faltan'}</span><b style="color:${goal&&!need?'var(--ok)':'var(--warn)'}">${!goal?'—':need?nf(need):'✅ ¡Defendida!'}</b><span class="small muted">${goal?Math.round(p*100)+'% de la meta':''}</span></div>
+      <div class="stat"><span class="small muted">✂️ Corte del top ${topN()}</span><b style="color:var(--warn)">${ts.cut?nf(ts.cut):'—'}</b><span class="small muted">${ts.cut?'mínimo para que cuente':`aún no atacan ${topN()}: cualquier ataque suma`}</span></div>
+    </div>
+    ${goal?`<div class="chest">
+      <div class="chest-bar"><i style="width:${p*100}%"></i></div>
+      ${[...CHESTS.filter(c=>c<1).map(c=>Math.round(baseGoal*c)),goal].map((v,i,arr)=>`<div class="chest-mk ${ts.t>=v?'ok':''} ${i%2?'alt':''}" style="left:${v/goal*100}%"><span>${i===arr.length-1?'🛡️':'🎁'}</span><b>${nf(v)}</b></div>`).join('')}
+    </div>`:'<div class="small muted">Escribe los emblemas para defender (la meta que muestra el juego) para ver la barra con los cofres.</div>'}
+    ${(()=>{ const rr=roundResult(wk,ph); if(!rr.rg) return '<div class="small muted" style="margin-top:12px">⚔️ Para ver nuestro ataque, falta saber las medallas de nuestra Fase 1 (sube la Clasificación) o escribe la meta del rival.</div>';
+      const rp=Math.min(1,(rr.re||0)/rr.rg);
+      return `<h3>🗡️ Nuestro ataque: el rival defiende contra nuestro jefe</h3>
+      <div class="small muted">Si ${esc(cfg.rival||'el rival')} llega a su meta, nuestro ataque fracasa.</div>
+      <div class="chest" style="margin:12px 8px 26px"><div class="chest-bar"><i style="width:${rp*100}%;background:linear-gradient(90deg,#ff8a5c,#ff5d6c)"></i></div>
+        <div class="chest-mk ${rr.re>=rr.rg?'ok':''}" style="left:100%;top:-26px"><span>🛡️</span><b>${nf(rr.rg)}</b></div></div>
+      <div class="kv"><span>El rival lleva</span><b>${rr.re!=null?nf(rr.re):'—'} / ${nf(rr.rg)} (${Math.round(rp*100)}%)${rr.re!=null&&rr.re<rr.rg?` · le faltan ${nf(rr.rg-rr.re)}`:''}</b></div>`; })()}
+    ${(()=>{ const rr=roundResult(wk,ph); if(!rr.def&&!rr.atk) return '';
+      return `<div class="stats" style="margin-top:12px">
+        <div class="stat"><span class="small muted">🛡️ Nuestra defensa</span><b style="font-size:17px">${rr.def?RES_TXT[rr.def]:'—'}</b></div>
+        <div class="stat"><span class="small muted">🗡️ Nuestro ataque</span><b style="font-size:17px">${rr.atk?ATK_TXT[rr.atk]:'—'}</b></div>
+        <div class="stat"><span class="small muted">Puntos de la ronda</span><b style="color:var(--accent2)">${rr.pts} / 2</b><span class="small muted">${rr.over?'ronda terminada':'parcial'}</span></div></div>`; })()}
+    ${noAtk.length?`<div class="small" style="margin-top:10px"><b style="color:var(--bad)">No han atacado en esta ronda (${noAtk.length}):</b></div>
+      <div class="miss">${noAtk.map(m=>`<span data-player="${m.id}">${esc(m.name)}</span>`).join('')}</div>`:''}`;
+}
+document.addEventListener('click',e=>{ const u=e.target.closest('[data-unlearn]'); if(u){ e.preventDefault(); state.learnedSteps=(state.learnedSteps||[]).filter(x=>x[0]!==+u.dataset.unlearn); save(); renderMina(); } });
+document.addEventListener('click',e=>{ const t=e.target.closest('[data-rtab]'); if(t){ ui.minaPhase=t.dataset.rtab; ui.trendPhase=t.dataset.rtab; renderMina(); } });
+document.addEventListener('change',e=>{ const k=e.target.dataset&&e.target.dataset.rk; if(!k) return;
+  const wk=ui.minaWeek, ph=['r1','r2','r3'].includes(ui.minaPhase)?ui.minaPhase:'r1';
+  if(k==='rival'&&e.target.value==='__edit'){ ui.editRivals=true; renderMinaRound(); return; }
+  const v=k==='overload'?(e.target.checked||''):k==='rival'?e.target.value.trim():(e.target.value===''?'':+e.target.value);
+  setRoundCfg(wk,ph,k,v);
+  // al elegir un clan, se llena solo su debuff (medallas) si ya lo conocemos
+  if(k==='rival'&&v){ const r=rivalsOf(wk).find(x=>x.name===v); if(r&&r.medals&&!roundCfg(wk,ph).rivalMedals) setRoundCfg(wk,ph,'rivalMedals',r.medals); }
+  { const c2=roundCfg(wk,ph), riv=rivalsOf(wk).find(x=>x.name===c2.rival)||{}, rm=+c2.rivalMedals||+riv.medals||0;
+    if((k==='goal'||k==='rivalMedals')&&rm&&+c2.goal){ const before=emblemsInfo(rm); learnPair(rm,+c2.goal); if(rm>TABLE_MAX||before.e!==+c2.goal){ save(); toast(`Aprendido: ${nf(rm)} medallas → ${nf(+c2.goal)} emblemas`); } } }
+  if(k==='rivalMedals'&&roundCfg(wk,ph).rival){ const list=rivalsOf(wk).map(x=>({...x})), r=list.find(x=>x.name===roundCfg(wk,ph).rival); if(r){ r.medals=v||undefined; setRivals(wk,list); } }
+  renderMinaRound(); });
+document.addEventListener('click',e=>{
+  if(e.target.closest('[data-rvclose]')){ ui.editRivals=false; renderMinaRound(); }
+  if(e.target.closest('[data-rvsave]')){
+    const list=[0,1,2].map(i=>({name:(document.querySelector(`[data-rvn="${i}"]`).value||'').trim(), medals:+document.querySelector(`[data-rvm="${i}"]`).value||undefined})).filter(x=>x.name);
+    setRivals(ui.minaWeek,list); ui.editRivals=false; toast('Clanes guardados ✅'); renderMinaRound(); }
+});
+// Ronda 1 de esta semana: rival 追光極境 con 87,000 medallas → 22,100 emblemas
+(function(){ state.seeded=state.seeded||{}; if(state.seeded['ronda1-2026-11-30']) return;
+  state.minaRounds=state.minaRounds||{}; state.minaRounds['2026-11-30']=state.minaRounds['2026-11-30']||{};
+  state.minaRounds['2026-11-30'].r1=Object.assign({rival:'追光極境',rivalMedals:87000,goal:22100},state.minaRounds['2026-11-30'].r1||{});
+  state.seeded['ronda1-2026-11-30']=true; try{ localStorage.setItem(KEY,JSON.stringify(state)); }catch(e){} })();
+(function(){ if(state.seeded['ronda1-ataque-2026-11-30']) return; const r=state.minaRounds['2026-11-30'].r1;
+  if(r.rivalEmblems==null) r.rivalEmblems=17290; if(r.rivalGoal==null) r.rivalGoal=21100; if(r.ours==null) r.ours=11868;
+  state.seeded['ronda1-ataque-2026-11-30']=true; try{ localStorage.setItem(KEY,JSON.stringify(state)); }catch(e){} })();
+// ====== Resumen semanal: Fase 1 + cada ronda con su rival y debuff ======
+function renderMinaWeekly(){
+  const box=document.getElementById('minaWeekly'); if(!box) return;
+  const ws=minaWeeks(); if(!ws.length){ box.innerHTML=''; return; }
+  const data=ws.map(w=>{ const md=minaWeek(w), f=topSum(md.clasif.scores).t;
+    const rs=['r1','r2','r3'].map(r=>{ const c=roundCfg(w,r), t=md[r].evaluated||c.ours?Math.max(md[r].evaluated?topSum(md[r].scores).t:0,+c.ours||0):null, g=roundGoals(w,r).baseGoal*(c.overload?2:1); return {w,r,c,t,g}; });
+    return {w,lvl:levelOf(w),f:md.clasif.evaluated?f:null,rs}; });
+  const cell=x=>{ if(x.t==null&&!x.c.rival&&!x.g) return '<span class="muted">—</span>';
+    const rr=roundResult(x.w,x.r), ic=v=>v==='ok'?'✅':v==='fail'?'❌':v==='live'?'⏳':'·';
+    const res=(rr.def||rr.atk)?`<div class="small">🛡️${ic(rr.def)} 🗡️${ic(rr.atk)} <b>${rr.pts} pt</b></div>`:'';
+    const ok=x.g&&x.t!=null&&x.t>=x.g;
+    return `<div><b>${x.t!=null?nf(x.t):'—'}</b>${x.g?` <span class="muted">/ ${nf(x.g)}</span> ${x.t!=null?(ok?'✅':`<span style="color:var(--warn)">${Math.round(x.t/x.g*100)}%</span>`):''}`:''}</div>
+      <div class="small muted">${x.c.rival?esc(x.c.rival):''}${x.c.rivalMedals?` · debuff ${kfmt(x.c.rivalMedals)}`:''}${x.c.overload?' · ⚡':''}</div>${res}`; };
+  const last=data.slice(-12);
+  const ser=['r1','r2','r3'].map((r,i)=>({name:'Ronda '+(i+1),color:PHASE_COL[r],vals:last.map(d=>{ const x=d.rs[i]; return x.t!=null&&x.g?Math.round(x.t/x.g*100):null; })})).filter(s=>s.vals.some(v=>v!=null));
+  const fser=[{name:'Fase 1 (medallas)',color:PHASE_COL.clasif,vals:last.map(d=>d.f)}];
+  box.innerHTML=`<h3 style="margin-top:0">📅 Resumen semanal del clan (top ${topN()})</h3>
+    <div class="small muted">Fase 1 = medallas · Rondas = emblemas de defensa contra la meta (que depende del debuff del rival).</div>
+    <div class="hero" style="margin-top:8px">
+      <div><div class="small"><b>🏅 Fase 1 · medallas</b></div>${multiChart(fser,last.map(d=>fmtDate(d.w)),{w:380,h:200})}</div>
+      <div><div class="small"><b>⚔️ Rondas · % de la meta de defensa</b> <span class="muted">(compara bien aunque cambie el debuff)</span></div>${ser.length?multiChart(ser,last.map(d=>fmtDate(d.w)),{w:380,h:200,suf:'%',ref:100}):'<div class="small muted" style="margin-top:8px">Escribe la meta de cada ronda para ver su %.</div>'}</div>
+    </div>
+    <table style="margin-top:10px"><tr><th>Semana</th><th class="c">Dif.</th><th>Fase 1</th><th>Ronda 1</th><th>Ronda 2</th><th>Ronda 3</th><th class="c">Puntos</th></tr>
+    ${[...data].reverse().map(d=>`<tr><td><a href="#" data-gowk="${d.w}">${fmtDate(d.w)}</a></td><td class="c">${d.lvl??'—'}</td><td><b>${d.f!=null?nf(d.f):'—'}</b></td>${d.rs.map(x=>`<td>${cell(x)}</td>`).join('')}<td class="c"><b style="color:var(--accent2)">${d.rs.reduce((t,x)=>t+roundResult(d.w,x.r).pts,0)} / 6</b></td></tr>`).join('')}</table>
+    <div class="small muted">🛡️ nuestra defensa (llegamos a la meta) · 🗡️ nuestro ataque (el rival no llegó a la suya). 1 punto por cada uno que sale bien.</div>`;
+}
+document.addEventListener('click',e=>{ const a=e.target.closest('[data-gowk]'); if(a){ e.preventDefault(); ui.minaWeek=a.dataset.gowk; renderMina(); renderPeriodInfo(); window.scrollTo({top:0}); } });
+const PHASE_COL={clasif:'#7cc4ff',r1:'#a78bfa',r2:'#f472b6',r3:'#fbbf24'};
+function renderMinaWeekChart(){
+  const box=document.getElementById('minaWeekChart'); if(!box) return;
+  const md=minaWeek(ui.minaWeek), evs=MINA_PHASES.filter(p=>md[p.id].evaluated);
+  if(!evs.length){ box.innerHTML=`<h3 style="margin-top:0">📊 Gráfica de la semana del ${fmtDate(ui.minaWeek)}</h3><div class="small muted">Sube capturas de esta semana para ver la gráfica.</div>`; return; }
+  const rows=state.roster.map(m=>{ const seg=evs.map(p=>({p,v:((md[p.id].scores[m.id]||{}).score)||0})); return {m,seg,tot:seg.reduce((t,x)=>t+x.v,0),done:seg.filter(x=>x.v>0).length}; })
+    .sort((a,b)=>dir()*(a.tot-b.tot)||coreName(a.m.name).localeCompare(coreName(b.m.name)));
+  const max=Math.max(1,...rows.map(r=>r.tot));
+  box.innerHTML=`<div class="row"><h3 class="grow" style="margin:0">📊 Gráfica de la semana del ${fmtDate(ui.minaWeek)}</h3>
+      <div class="row small">${evs.map(p=>`<span><i class="mdot" style="background:${PHASE_COL[p.id]};border-radius:3px"></i>${p.name}</span>`).join('')}</div></div>
+    <div class="small muted" style="margin:4px 0 8px">Puntos de cada jugador en la semana, por fase. A la derecha: total y fases atacadas.</div>
+    <div class="wbars">${rows.map(r=>`<div class="wb" data-n="${coreName(r.m.name)} ${(r.m.aliases||[]).join(' ')}">
+      <span class="wbn">${dot(r.m)}<span class="pl" data-player="${r.m.id}">${esc(r.m.name)}</span></span>
+      <div class="wbt">${r.seg.map(x=>x.v>0?`<i title="${x.p.name}: ${nf(x.v)}" style="width:${x.v/max*100}%;background:${PHASE_COL[x.p.id]}"></i>`:'').join('')}${r.tot?'':'<em>no atacó</em>'}</div>
+      <b style="color:${r.done===evs.length?'var(--ok)':r.done?'var(--warn)':'var(--bad)'}">${nf(r.tot)} <span class="small muted">${r.done}/${evs.length}</span></b></div>`).join('')}</div>`;
+}
+function renderMinaTrend(){
+  const box=document.getElementById('minaTrend'); if(!box) return;
+  const tp=ui.trendPhase||'all';
+  const rng=ui.trendRange||4, all=minaWeeks().filter(w=>tp==='all'||minaWeek(w)[tp].evaluated), weeks=rng==='all'?all:all.slice(-rng), mds=weeks.map(w=>minaWeek(w));
+  const tpName=tp==='all'?'todas las fases':tp==='clasif'?'Fase 1 (Clasificación)':MINA_PHASES.find(x=>x.id===tp).name;
+  const comNames=weeks.length>1?MINA_PHASES.filter(p=>(tp==='all'||p.id===tp)&&mds[mds.length-1][p.id].evaluated&&mds[mds.length-2][p.id].evaluated).map(p=>p.name):[];
+  const phaseChips=`<div class="row small" style="margin-top:8px"><span class="muted">Ver:</span>${[['all','Todo junto'],['clasif','Fase 1'],['r1','Ronda 1'],['r2','Ronda 2'],['r3','Ronda 3']].map(([v,l])=>`<button class="chip ${tp===v?'on':''}" data-tphase="${v}">${l}</button>`).join('')}</div>`;
+  if(weeks.length<1){ box.innerHTML='<h3 style="margin-top:0">📈 Progreso por jugador</h3>'+phaseChips+`<div class="small muted" style="margin-top:8px">Aún no hay semanas con datos de ${tpName}.</div>`; return; }
+  const rows=state.roster.map(m=>{
+    const st=weeks.map((w,i)=>weekStat(w,m.id,mds[i],tp)), vals=st.map(x=>x.pts);
+    const cur=vals[vals.length-1]||0, prev=vals.length>1?vals[vals.length-2]:null;
+    // comparación justa: solo las fases que existen en las dos semanas (la semana en curso puede ir incompleta)
+    let d=null;
+    if(prev!=null){ const a=mds[mds.length-1], b=mds[mds.length-2], com=MINA_PHASES.filter(p=>(tp==='all'||p.id===tp)&&a[p.id].evaluated&&b[p.id].evaluated);
+      const sum=(md)=>com.reduce((t,p)=>t+(((md[p.id].scores[m.id]||{}).score)||0),0); d=com.length?sum(a)-sum(b):null; }
+    return {m,st,vals,cur,d,sl:slope(vals)};
+  });
+  const k=ui.trendSort||'mejora';
+  rows.sort((a,b)=> k==='mejora'?(b.sl-a.sl)||((b.d||0)-(a.d||0)) : k==='retroceso'?(a.sl-b.sl)||((a.d||0)-(b.d||0)) : (b.cur-a.cur));
+  box.innerHTML=`
+    <div class="row"><h3 class="grow" style="margin:0">📈 Progreso por jugador</h3>
+      <div class="chips">${[['mejora','Más progreso'],['retroceso','Más retroceso'],['puntos','Más puntos']].map(([v,l])=>`<button class="chip ${k===v?'on':''}" data-tsort="${v}">${l}</button>`).join('')}</div></div>
+    ${phaseChips}
+    <div class="row small" style="margin-top:8px"><span class="muted">Periodo:</span>${[[4,'Último mes (4 sem.)'],[8,'2 meses'],[12,'3 meses'],['all','Todo']].map(([v,l])=>`<button class="chip ${String(rng)===String(v)?'on':''}" data-trange="${v}">${l}</button>`).join('')}</div>
+    <div class="small muted" style="margin:6px 0 8px">Puntos por semana de <b>${tpName}</b>${tp==='all'?' (suma de sus fases)':''}, ${weeks.length} semana(s) con datos.${tp[0]==='r'?' <b>Ojo:</b> cada ronda es contra un rival distinto; junto a la fecha va el debuff del rival (ej. 87k) para comparar con justicia.':''} Color del punto: 🟢 atacó todas las fases · 🟡 algunas · 🔴 ninguna. ${weeks.length<2?'<b>Con la próxima semana ya se verá la tendencia.</b>':''}</div>
+    <h3>👥 Todo el clan</h3>
+    <div class="row small"><span class="muted">Colores:</span>
+      <button class="chip ${ui.colorMode!=='trend'?'on':''}" data-cmode="member">🎨 Uno por jugador</button>
+      <button class="chip ${ui.colorMode==='trend'?'on':''}" data-cmode="trend">📈 Por tendencia</button></div>
+    <div class="small muted" style="margin-top:4px">${ui.colorMode==='trend'?'<b style="color:#2ecc8f">Verde</b> progresa · <b style="color:#ff5d6c">rojo</b> retrocede · <b style="color:#9fb6e0">gris</b> estable.':'Cada jugador tiene su color (lo puedes cambiar en Miembros).'} Toca un nombre de abajo (o una línea) para resaltarlo.</div>
+    <div style="overflow-x:auto;margin-top:6px">${allPlayersChart(rows,weeks,tp)}</div>
+    <div class="chips" style="margin:8px 0">${[...rows].sort((a,b)=>coreName(a.m.name).localeCompare(coreName(b.m.name))).map(r=>`<button class="chip ${ui.hl&&ui.hl.has(r.m.id)?'on':''}" data-hl="${r.m.id}" style="${ui.hl&&ui.hl.has(r.m.id)?`background:${mcol(r.m)};border-color:${mcol(r.m)};color:#06132b`:`border-color:${mcol(r.m)}88`}">${ui.hl&&ui.hl.has(r.m.id)?'':dot(r.m)}${esc(r.m.name)}</button>`).join('')}
+      ${ui.hl&&ui.hl.size?'<button class="chip" data-hl-clear>✕ Quitar resaltado</button>':''}</div>
+    ${weeks.length>1?`<h3>↕ Cambio contra la semana anterior</h3><div class="small muted">Para que sea justo, solo compara las fases que ya hay en las dos semanas${comNames.length?`: <b>${comNames.join(', ')}</b>`:''}.</div>${changeBars(rows)}`:''}
+    <div class="row" style="margin-top:14px"><h3 class="grow" style="margin:0">🧩 Una gráfica por jugador</h3>
+      <button class="btn sec small" data-togglegrid>${ui.hideGrid?'Mostrar':'Ocultar'}</button></div>
+    ${ui.hideGrid?'':`<div class="small muted" style="margin:4px 0 8px">Mismo orden que elegiste arriba (${k==='mejora'?'más progreso primero':k==='retroceso'?'más retroceso primero':'más puntos primero'}). Toca una para ver la ficha completa.</div>
+    <div class="mgrid">${rows.map(r=>`<div class="mcard" style="--mc:${mcol(r.m)}" data-player="${r.m.id}" data-n="${coreName(r.m.name)} ${(r.m.aliases||[]).join(' ')}">
+      <div class="row" style="gap:6px"><b class="grow" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${dot(r.m)}${esc(r.m.name)}</b>${trendTag(r.vals)}</div>
+      ${miniChart(r.vals,r.st.map(x=>attColor(x.att)),weeks.map(w=>weekLabel(w,tp)),mcol(r.m))}
+      <div class="kv"><span>Esta semana</span><b>${nf(r.cur)} pts ${r.d==null?'':r.d>0?`<span style="color:var(--ok)">▲${nf(r.d)}</span>`:r.d<0?`<span style="color:var(--bad)">▼${nf(-r.d)}</span>`:''}</b></div>
+    </div>`).join('')}</div>`}
+    <h3>📋 Detalle</h3>
+    <div class="row" style="margin-bottom:8px"><input type="search" class="search" data-search placeholder="🔎 Buscar jugador…"></div>
+    <table><tr><th>Jugador</th><th>Últimas semanas</th><th class="c">Esta semana</th><th class="c">vs anterior</th><th class="c">Tendencia</th></tr>
+    ${rows.map(r=>`<tr data-n="${coreName(r.m.name)} ${(r.m.aliases||[]).join(' ')}"><td>${dot(r.m)}<span class="pl" data-player="${r.m.id}">${esc(r.m.name)}</span></td>
+      <td>${sparkline(r.vals,r.st.map(x=>attColor(x.att)),mcol(r.m))}</td>
+      <td class="c"><b>${nf(r.cur)}</b></td>
+      <td class="c">${r.d==null?'<span class="muted">—</span>':r.d>0?`<b style="color:var(--ok)">▲ ${nf(r.d)}</b>`:r.d<0?`<b style="color:var(--bad)">▼ ${nf(-r.d)}</b>`:'<span class="muted">=</span>'}</td>
+      <td class="c">${trendTag(r.vals)}</td></tr>`).join('')}
+    </table>`;
+  applySearch(box.closest('section'));
+}
+document.addEventListener('click',e=>{ const tq=e.target.closest('[data-tphase]'); if(tq){ ui.trendPhase=tq.dataset.tphase; renderMinaTrend(); } });
+document.addEventListener('click',e=>{ const t=e.target.closest('[data-tsort]'); if(t){ ui.trendSort=t.dataset.tsort; renderMinaTrend(); }
+  if(e.target.closest('[data-hl-clear]')){ ui.hl=new Set(); renderMinaTrend(); }
+  const cm=e.target.closest('[data-cmode]'); if(cm){ ui.colorMode=cm.dataset.cmode; renderMinaTrend(); }
+  if(e.target.closest('[data-togglegrid]')){ ui.hideGrid=!ui.hideGrid; renderMinaTrend(); }
+  const tr=e.target.closest('[data-trange]'); if(tr){ ui.trendRange=tr.dataset.trange==='all'?'all':+tr.dataset.trange; renderMinaTrend(); } });
+
+// ---- Ficha del jugador ----
+function playerInfo(id){
+  const m=member(id), wk=ui.minaWeek, md=minaWeek(wk), out={m,mina:[],seasons:{}};
+  for(const p of MINA_PHASES){ const s=md[p.id].scores[id]; out.mina.push({p,s,ev:md[p.id].evaluated}); }
+  for(const ev of ['explo','bruma']){
+    const season=currentSeason(ev), sc=scoresFor(ev,season,null), s=sc[id], q=quota(ev), G=GOALS[ev];
+    const units=s?Math.floor(s.score/G.per):0;
+    out.seasons[ev]={s,units,quota:q.units,falta:Math.max(0,q.units-units),has:Object.keys(sc).length>0,G};
+  }
+  const rk=computeRanking().rows; const sorted=[...rk].sort((a,b)=>b.total-a.total||b.raw-a.raw);
+  out.pos=sorted.findIndex(r=>r.m.id===id)+1; out.total=(rk.find(r=>r.m.id===id)||{}).total||0; out.n=rk.length;
+  return out;
+}
+function playerMessage(i){
+  const L=[`Hola ${i.m.name} 👋, así vas en el clan:`];
+  const minaMiss=i.mina.filter(x=>x.ev&&!(x.s&&x.s.score>0)).map(x=>x.p.name);
+  if(minaMiss.length) L.push(`🌙 Mina: te faltó ${minaMiss.join(', ')}`);
+  for(const ev of ['explo','bruma']){ const x=i.seasons[ev]; if(!x.has) continue;
+    L.push(`${EVENTS[ev].icon} ${EVENTS[ev].name}: ${x.units}/${x.quota} ${x.G.unit}${x.falta?` (te faltan ${x.falta})`:' ✅'}`); }
+  if(L.length===1) L.push('¡Vas al corriente en todo! 💪');
+  return L.join('\n');
+}
+function openPlayer(id){
+  const i=playerInfo(id); if(!i.m) return;
+  const cl=p=>p>=1?'var(--ok)':p>0?'var(--warn)':'var(--bad)';
+  document.getElementById('sheet').innerHTML=`
+    <div class="row"><h2 class="grow">${dot(i.m)}${esc(i.m.name)}</h2><button class="btn sec small" data-close-modal>✕</button></div>
+    <div class="small muted">${(i.m.aliases||[]).length?'También aparece como: '+(i.m.aliases||[]).map(esc).join(', '):'Sin apodos registrados'}</div>
+    <div class="stats" style="margin-top:10px">
+      <div class="stat"><span class="small muted">Participación total</span><b style="color:${cl(i.total)}">${Math.round(i.total*100)}%</b></div>
+      <div class="stat"><span class="small muted">Lugar en el ranking</span><b>${i.pos?`#${i.pos}`:'—'}<span class="small muted"> de ${i.n}</span></b></div>
+    </div>
+    <h3>📈 Progreso en la Mina (por semana)</h3>
+    ${(()=>{ const h=playerHistory(id).slice(-12), vals=h.map(x=>x.pts);
+      if(!h.length) return '<div class="small muted">Sin semanas guardadas.</div>';
+      let d=null,pc=null;
+      if(h.length>1){ const a=minaWeek(h[h.length-1].week), b=minaWeek(h[h.length-2].week), com=MINA_PHASES.filter(p=>a[p.id].evaluated&&b[p.id].evaluated);
+        const sum=md=>com.reduce((t,p)=>t+(((md[p.id].scores[id]||{}).score)||0),0);
+        if(com.length){ const pa=sum(a), pb=sum(b); d=pa-pb; pc=pb?Math.round(d/pb*100):null; } }
+      return lineChart(h.map(x=>({x:fmtDate(x.week),y:x.pts,c:attColor(x.att),t:`${x.done}/${x.ev} fases`})),{unit:' pts',lc:mcol(i.m)})+
+        `<div class="row small" style="margin-top:6px">${trendTag(vals)}
+         ${d==null?'<span class="muted">Con la próxima semana se verá si progresa o retrocede.</span>':`<span>vs semana anterior: <b style="color:${d>=0?'var(--ok)':'var(--bad)'}">${d>=0?'▲':'▼'} ${nf(Math.abs(d))} pts${pc!=null?` (${d>=0?'+':''}${pc}%)`:''}</b></span>`}
+         <span class="muted">· promedio de asistencia ${Math.round(h.reduce((t,x)=>t+x.att,0)/h.length*100)}%</span></div>`; })()}
+    ${(()=>{ const ws=minaWeeks().slice(-12); if(ws.length<1) return '';
+      const ser=MINA_PHASES.map(p=>({name:p.id==='clasif'?'Fase 1':p.name.replace(/ \(.*\)/,''),color:PHASE_COL[p.id],vals:ws.map(w=>{ const md=minaWeek(w); return md[p.id].evaluated?(((md[p.id].scores[id]||{}).score)||0):null; })})).filter(s=>s.vals.some(v=>v!=null));
+      return `<h3>📊 Por fase y por ronda</h3>`+multiChart(ser,ws.map(fmtDate)); })()}
+    <h3>🌙 Mina lunar · semana del ${fmtDate(ui.minaWeek)}</h3>
+    ${i.mina.map(x=>`<div class="prow"><span>${x.p.name}</span>${!x.ev?'<span class="muted small">sin datos</span>':x.s&&x.s.score>0?`<span class="pill s-ok">✓ ${nf(x.s.score)}</span>`:`<span class="pill s-bad">${x.s?'0':'no aparece'}</span>`}</div>`).join('')}
+    ${['explo','bruma'].map(ev=>{ const x=i.seasons[ev], p=x.quota?Math.min(1,x.units/x.quota):0; return `
+      <h3>${EVENTS[ev].icon} ${EVENTS[ev].name}</h3>
+      ${!x.has?'<div class="small muted">Sin capturas en esta temporada.</div>':`
+      <div class="prow"><span>Lleva</span><b>${x.units} / ${x.quota} ${x.G.unit}${x.G.per>1&&x.s?` <span class="muted small">(${nf(x.s.score)} pts)</span>`:''}</b></div>
+      <div class="bar" style="height:10px;margin:8px 0"><i style="width:${p*100}%;background:${cl(p)}"></i></div>
+      <div class="small" style="color:${cl(p)}">${x.falta?`Le faltan ${x.falta} ${x.G.unit} para su cuota`:'✅ Cuota cumplida'}</div>
+      ${(()=>{ const sh=seasonHistory(ev,id); return sh.length>1?`<div class="small muted" style="margin-top:8px">Avance en la temporada según la fecha de tus capturas:</div>`+lineChart(sh,{h:150,unit:ev==='bruma'?' 💎':' pts',lc:mcol(i.m)}):''; })()}`}`; }).join('')}
+    <div class="row" style="margin-top:14px">
+      <button class="btn" data-copy-player="${id}">📋 Copiar mensaje para ${esc(i.m.name)}</button>
+    </div>`;
+  document.getElementById('modal').classList.add('on');
+}
+document.addEventListener('click',e=>{
+  const pl=e.target.closest('[data-player]'); if(pl){ e.stopPropagation(); openPlayer(pl.dataset.player); return; }
+  if(e.target.closest('[data-close-modal]')||e.target.id==='modal'){ document.getElementById('modal').classList.remove('on'); return; }
+  const cp=e.target.closest('[data-copy-player]'); if(cp) copy(playerMessage(playerInfo(cp.dataset.copyPlayer)));
+  const gt=e.target.closest('[data-go]'); if(gt) go(gt.dataset.go);
+  const cm=e.target.closest('[data-copy-msg]'); if(cm){ const k=cm.dataset.copyMsg; copy(k==='mina'?minaMessage(minaWeekOf(new Date()),minaPhaseAt(new Date())||ui.minaPhase):seasonMessage(k)); }
+},true);
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') document.getElementById('modal').classList.remove('on'); });
+
+// ---- Resumen ----
+function ring(p,cl,label){
+  const r=26, C=2*Math.PI*r;
+  return `<svg class="ring" width="68" height="68" viewBox="0 0 68 68"><circle cx="34" cy="34" r="${r}" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="7"/>
+    <circle cx="34" cy="34" r="${r}" fill="none" stroke="${cl}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${C*Math.min(1,p)} ${C}" transform="rotate(-90 34 34)"/>
+    <text x="34" y="39" text-anchor="middle">${label}</text></svg>`;
+}
+function renderHome(){
+  const now=new Date(), wk=minaWeekOf(now), ph=minaPhaseAt(now), N=state.roster.length;
+  const col=p=>p>=1?'#2ecc8f':p>=0.5?'#ffc048':'#ff5d6c';
+  const cards=[];
+  // Mina
+  { const phase=ph||ui.minaPhase, md=minaWeek(wk), sc=md[phase].scores, att=state.roster.filter(m=>sc[m.id]&&sc[m.id].score>0).length;
+    const w=minaWindow(wk,phase), left=w.end-now, p=N?att/N:0, name=MINA_PHASES.find(x=>x.id===phase).name;
+    cards.push(`<div class="evc"><div class="top">${ring(p,col(p),Math.round(p*100)+'%')}<div class="grow">
+      <h3>🌙 Mina lunar</h3><div class="small muted">${ph?`<span class="pill s-ok">En curso</span> ${name}`:`Próxima / última: ${name}`}</div></div></div>
+      <div class="kv"><span>Atacaron</span><b>${att} / ${N}</b></div>
+      <div class="kv"><span>Faltan</span><b style="color:var(--bad)">${N-att}</b></div>
+      <div class="kv"><span>${left>0?'Cierra':'Cerró'}</span><b>${fmtWhen(w.end)}${left>0?` · ${fmtLeft(left)}`:''}</b></div>
+      <div class="row"><button class="btn small" data-copy-msg="mina">📋 Mensaje</button><button class="btn sec small" data-go="mina">Ver detalle</button></div></div>`); }
+  // Exploración y Brumarina
+  for(const ev of ['explo','bruma']){
+    const season=currentSeason(ev), sc=scoresFor(ev,season,null), G=GOALS[ev], q=quota(ev), meta=metaOf(ev);
+    const total=state.roster.reduce((t,m)=>t+((sc[m.id]||{}).score||0),0), done=Math.floor(total/G.per), p=Math.min(1,done/q.goal);
+    const ms=seasonEnd(ev,season)-now, has=Object.keys(sc).length>0;
+    const zero=state.roster.filter(m=>!(sc[m.id]&&sc[m.id].score>0)).length, okN=state.roster.filter(m=>sc[m.id]&&sc[m.id].score>=meta).length;
+    const days=ms/864e5, perDay=ms>0?(q.goal-done)/days:0;
+    cards.push(`<div class="evc"><div class="top">${ring(p,col(p),Math.round(p*100)+'%')}<div class="grow">
+      <h3>${EVENTS[ev].icon} ${ev==='explo'?'Exploración':'Brumarina'}</h3><div class="small muted">${has?`${nf(done)} / ${nf(q.goal)} ${G.unit}`:'Sin capturas aún'}</div></div></div>
+      <div class="kv"><span>Cumplen cuota (${q.units})</span><b style="color:var(--ok)">${okN} / ${N}</b></div>
+      <div class="kv"><span>Sin participar</span><b style="color:var(--bad)">${has?zero:'—'}</b></div>
+      <div class="kv"><span>${ms>0?'Cierra en':'Estado'}</span><b>${ms>0?fmtLeft(ms):'terminada'}</b></div>
+      ${ms>0&&done<q.goal?`<div class="kv"><span>Ritmo necesario</span><b style="color:var(--warn)">${nf(Math.ceil(perDay))} ${G.unit}/día</b></div>`:''}
+      <div class="row"><button class="btn small" data-copy-msg="${ev}">📋 Mensaje</button><button class="btn sec small" data-go="${ev}">Ver detalle</button></div></div>`);
+  }
+  // Alertas
+  const alerts=[];
+  const rk=computeRanking(); const evs=['mina','explo','bruma'].filter(e=>rk.has[e]);
+  if(evs.length){
+    const inact=rk.rows.filter(r=>evs.every(e=>r.parts[e].pct===0));
+    if(inact.length) alerts.push(`<div class="alert bad">😴 <b>Sin participar en nada (${inact.length}):</b> ${inact.map(r=>`<span class="pl" data-player="${r.m.id}">${esc(r.m.name)}</span>`).join(', ')}</div>`);
+  }
+  for(const ev of ['explo','bruma']){ const season=currentSeason(ev), ms=seasonEnd(ev,season)-now;
+    if(ms>0&&ms<2*864e5) alerts.push(`<div class="alert warn">⏰ <b>${EVENTS[ev].name}</b> cierra en ${fmtLeft(ms)}. Es buen momento para mandar el mensaje de faltantes.</div>`); }
+  const lb=state.lastBackup, dd=lb?Math.floor((Date.now()-lb)/864e5):null;
+  if(state.batches.length&&(lb==null||dd>=3)) alerts.push(`<div class="alert info">💾 ${lb==null?'Aún no has hecho un respaldo.':`Tu último respaldo fue hace ${dd} días.`} <button class="btn small" data-go="miembros" style="margin-left:6px">Hacer respaldo</button></div>`);
+  document.getElementById('s-inicio').innerHTML=`
+    <h2>🏠 Resumen del clan</h2>
+    <div class="small muted" style="margin-bottom:8px">${fmtWhen(now)} · ${N} miembros · Toca un nombre para ver su ficha.</div>
+    ${alerts.join('')}
+    <div class="hero">${cards.join('')}</div>
+    <div class="row" style="margin-top:12px">
+      <button class="btn" data-go="subir">📤 Subir capturas</button>
+      <button class="btn sec" data-go="ranking">🏆 Ver ranking</button>
+    </div>`;
+}
+
+// Solo se dibuja la pestaña que se está viendo (más rápido con muchas capturas)
+function renderCurrent(){
+  const s=ui.section;
+  if(s==='inicio') renderHome();
+  else if(s==='mina') renderMina();
+  else if(s==='explo'||s==='bruma') renderSeason(s);
+  else if(s==='ranking') renderRanking();
+  else if(s==='miembros') renderMembers();
+}
+function renderAll(){ renderPeriodInfo(); renderCurrent(); }
+function go(sec){
+  ui.section=sec;
+  document.querySelectorAll('#nav button').forEach(x=>x.classList.toggle('on',x.dataset.s===sec));
+  document.querySelectorAll('main section').forEach(s=>s.classList.toggle('on',s.id==='s-'+sec));
+  renderCurrent(); window.scrollTo({top:0});
+}
+document.getElementById('nav').onclick=e=>{ const b=e.target.closest('button'); if(b) go(b.dataset.s); };
+const drop=document.getElementById('drop'), file=document.getElementById('file');
+drop.onclick=()=>file.click();
+file.onchange=()=>{ enqueue(file.files); file.value=''; };
+drop.ondragover=e=>{e.preventDefault();drop.classList.add('hover');};
+drop.ondragleave=()=>drop.classList.remove('hover');
+drop.ondrop=e=>{e.preventDefault();drop.classList.remove('hover');enqueue(e.dataTransfer.files);};
+document.addEventListener('paste',e=>{ const fs=[...(e.clipboardData?.files||[])]; if(fs.length) enqueue(fs); });
+
+renderBatches(); renderAll();
+</script>
+</body>
+</html>
