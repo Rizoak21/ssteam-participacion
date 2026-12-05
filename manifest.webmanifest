@@ -1,0 +1,15 @@
+{
+  "name": "SSTeam · Participación del clan",
+  "short_name": "SSTeam",
+  "description": "Participación del clan SSTeam en Survivor.io: Mina lunar, Exploración y Brumarina.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#07142b",
+  "theme_color": "#07142b",
+  "lang": "es-MX",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}

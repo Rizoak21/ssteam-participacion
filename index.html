@@ -4,6 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SSTeam · Participación del clan</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#07142b">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <style>
 :root{
@@ -12,8 +16,13 @@
   --ok:#2ecc8f; --warn:#ffc048; --bad:#ff5d6c; --none:#6f84ad;
   --serif: Cambria, "Cambria Math", Georgia, "Times New Roman", serif;
 }
+body.light{--bg:#eef3fb;--bg3:#dfe8f7;--bg2:#ffffff;--panel:#ffffff;--panel2:#e6eefb;--line:#c7d6ef;--txt:#0b1f45;--muted:#4f6690;--accent:#2f6fe0;--accent2:#1f5fc9;--ok:#14a46c;--warn:#c98400;--bad:#d93a4b;--none:#7a8bad}
+body.light nav{background:rgba(238,243,251,.95)}
+body.light .chip.on{color:#fff}
+body.light .tag{background:#eef3fb}
+body.light .s-man{outline-color:#1f5fc9}
 *{box-sizing:border-box}
-body{margin:0;background:linear-gradient(180deg,var(--bg) 0%,#0a1c3d 100%) fixed;color:var(--txt);
+body{margin:0;background:linear-gradient(180deg,var(--bg) 0%,var(--bg3,#0a1c3d) 100%) fixed;color:var(--txt);
   font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh}
 header{padding:16px 16px 0;max-width:1000px;margin:0 auto}
 h1{font-family:var(--serif);font-size:26px;margin:0;letter-spacing:.3px}
@@ -158,6 +167,25 @@ nav button .ns{display:none}
 @media (max-width:700px){ .vsplit{grid-template-columns:1fr} }
 .radar-wrap iframe{width:100%;height:calc(100vh - 170px);min-height:560px;border:1px solid var(--line);border-radius:14px;background:#fff;display:block}
 @media (max-width:700px){ .radar-wrap iframe{height:calc(100vh - 210px)} }
+.podium{display:flex;justify-content:center;align-items:flex-end;gap:10px;margin:14px 0 8px}
+.pod{display:flex;flex-direction:column;align-items:center;width:31%;max-width:200px}
+.pod-name{font-weight:700;font-size:14px;text-align:center;margin-bottom:4px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pod-pct{font-family:var(--serif);font-size:20px;font-weight:700;color:var(--ok);margin-bottom:6px}
+.pod-step{width:100%;border-radius:12px 12px 4px 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:26px;color:#06132b}
+.pod-step b{font-family:var(--serif);font-size:22px}
+.p1 .pod-step{height:120px;background:linear-gradient(180deg,#ffe08a,#f5b301)}
+.p2 .pod-step{height:90px;background:linear-gradient(180deg,#eef2f8,#aab6c8)}
+.p3 .pod-step{height:70px;background:linear-gradient(180deg,#f3b98a,#c9763d)}
+.reco{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.reco-c{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:12px;text-align:center}
+.reco-ic{font-size:30px}
+.reco-w{font-weight:700;font-size:16px;margin-top:6px}
+.reco-v{font-family:var(--serif);color:var(--ok);font-weight:700;margin-bottom:4px}
+.streak{font-size:12px;color:#ff9f43;font-weight:700;margin-left:4px;white-space:nowrap}
+body.viewer nav [data-s="subir"],body.viewer nav [data-s="miembros"],body.viewer .danger,body.viewer [data-owner]{display:none!important}
+body.viewer .cell{cursor:default}
+#viewerBar:empty{display:none}
+.vbar{margin-top:10px;padding:8px 12px;border-radius:12px;background:rgba(124,196,255,.12);border:1px solid var(--line);display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13px}
 /* Ficha de jugador */
 .modal{position:fixed;inset:0;background:rgba(2,8,20,.7);display:none;align-items:flex-end;justify-content:center;z-index:30;backdrop-filter:blur(3px)}
 .modal.on{display:flex}
@@ -171,8 +199,15 @@ nav button .ns{display:none}
 </head>
 <body>
 <header>
-  <h1>SSTeam · <span>Participación del clan</span></h1>
-  <div class="sub">Survivor.io · Mina lunar · Exploración de clan · Refugio de Brumarina · <span style="color:var(--accent2)">v2</span></div>
+  <div class="row" style="gap:12px;align-items:center">
+    <img id="clanLogo" alt="" style="width:52px;height:52px;border-radius:12px;object-fit:cover;display:none">
+    <div class="grow">
+      <h1>SSTeam · <span>Participación del clan</span></h1>
+      <div class="sub">Survivor.io · Mina lunar · Exploración de clan · Refugio de Brumarina · <span style="color:var(--accent2)">v2</span></div>
+    </div>
+    <button class="btn sec small" id="themeBtn" title="Cambiar modo claro/oscuro">🌙</button>
+  </div>
+  <div id="viewerBar"></div>
 </header>
 <nav id="nav">
   <button data-s="inicio" class="on"><span class="ni">🏠</span><span class="nt">Resumen</span><span class="ns">Inicio</span></button>
@@ -237,6 +272,7 @@ nav button .ns{display:none}
   <div class="card" id="minaRound"></div>
   <div class="card" id="minaStand" style="overflow-x:auto"></div>
   <div class="card" id="minaWeekly" style="overflow-x:auto"></div>
+  <div class="card" id="minaRivalHist" style="overflow-x:auto"></div>
   <div class="stats" id="minaStats"></div>
   <div class="card">
     <div class="row"><h3 class="grow" style="margin:0" id="minaMissTitle"></h3><button class="btn small" id="minaCopy">📋 Copiar lista</button></div>
@@ -270,6 +306,8 @@ nav button .ns{display:none}
   </div>
   <div class="row small" style="margin:0 0 8px" id="rankEvs">
   </div>
+  <div id="rankPodium"></div>
+  <div class="card" id="rankReco"></div>
   <div id="rankCard"></div>
 </section>
 
@@ -279,6 +317,13 @@ nav button .ns{display:none}
 <!-- MIEMBROS -->
 <section id="s-miembros">
   <h2>👥 Miembros del clan</h2>
+  <div class="card">
+    <h3 style="margin-top:0">🛡️ Logo del clan</h3>
+    <div class="row"><img id="logoPrev" alt="" style="width:64px;height:64px;border-radius:12px;object-fit:cover;background:var(--bg2);border:1px solid var(--line)">
+      <div class="grow small muted">Aparece en el encabezado y en todas las imágenes que descargas. Usa una imagen cuadrada (PNG o JPG).</div>
+      <button class="btn sec small" id="logoPick">📷 Elegir logo</button><button class="btn danger small" id="logoDel">Quitar</button>
+      <input type="file" id="logoFile" accept="image/*" hidden></div>
+  </div>
   <div class="card">
     <div class="row">
       <input id="newName" class="grow" placeholder="Nombre del jugador (como aparece en el juego)">
@@ -291,6 +336,7 @@ nav button .ns{display:none}
     <h3 style="margin-top:0">Respaldo</h3>
     <div class="small muted">Los datos viven en este navegador. Exporta un respaldo para pasarlo a otro dispositivo o por si borras el historial.</div>
     <div class="row" style="margin-top:8px">
+      <button class="btn" id="publishBtn">📢 Publicar para el clan</button>
       <button class="btn sec" id="exportJson">💾 Exportar respaldo</button>
       <button class="btn sec" id="importJson">📂 Importar respaldo</button>
       <input type="file" id="importFile" accept=".json,application/json" hidden>
@@ -417,6 +463,11 @@ function freshState(){
 }
 let state;
 try{ state=JSON.parse(localStorage.getItem(KEY)) || freshState(); }catch(e){ state=freshState(); }
+// ¿Quién abre la app? El administrador (tiene capturas propias guardadas) o alguien del clan (solo ve lo publicado)
+const OWNER_KEY='sst-owner';
+if((state.batches||[]).some(b=>!String(b.sig||'').startsWith('seed|'))) try{ localStorage.setItem(OWNER_KEY,'1'); }catch(e){}
+const IS_OWNER=(()=>{ try{ return localStorage.getItem(OWNER_KEY)==='1'; }catch(e){ return false; } })();
+let VIEWER=false;
 // Nombres temporales en el juego (bromas a Chuy): se reconocen como su dueño real
 const KNOWN_ALIASES={'ˢˢLUCIFER':['chuymaricon'],'Kaiju ✮ No.8':['chuygei'],'~KalEl':['chuygay']};
 for(const [name,als] of Object.entries(KNOWN_ALIASES)){
@@ -459,7 +510,7 @@ function assignColors(){
 if(assignColors()){ try{ localStorage.setItem(KEY,JSON.stringify(state)); }catch(e){} }
 function mcol(m){ return (m&&m.color)||'#7cc4ff'; }
 function dot(m){ return `<i class="mdot" style="background:${mcol(m)}"></i>`; }
-function save(){ assignColors(); try{ localStorage.setItem(KEY,JSON.stringify(state)); }catch(e){ toast('No se pudo guardar en el navegador'); } }
+function save(){ if(VIEWER) return; assignColors(); try{ localStorage.setItem(KEY,JSON.stringify(state)); }catch(e){ toast('No se pudo guardar en el navegador'); } }
 
 const ui={ section:'inicio', q:'', minaWeek:minaWeekOf(new Date()), minaPhase:minaPhaseAt(new Date())||'clasif', trendPhase:minaPhaseAt(new Date())||'clasif',
   season:{ explo:null, bruma:null }, filter:{ explo:'all', bruma:'all' } };
@@ -469,6 +520,15 @@ const session=[]; // capturas procesadas en esta sesión (con miniatura)
 function dir(){ return (state.config.order||'desc')==='asc'?1:-1; }
 function orderBtn(){ return `<button class="btn sec small" data-order>${dir()<0?'↓ Mayor a menor':'↑ Menor a mayor'}</button>`; }
 document.addEventListener('click',e=>{ if(e.target.closest('[data-order]')){ state.config.order=dir()<0?'asc':'desc'; save(); renderAll(); } });
+// ---- Tema y logo ----
+function applyTheme(){ const light=state.config.theme==='light'; document.body.classList.toggle('light',light);
+  const b=document.getElementById('themeBtn'); if(b) b.textContent=light?'☀️':'🌙';
+  const mt=document.querySelector('meta[name=theme-color]'); if(mt) mt.content=light?'#eef3fb':'#07142b'; }
+let logoImg=null;
+function applyLogo(){ const el=document.getElementById('clanLogo'), src=state.config.logo;
+  if(el){ if(src){ el.src=src; el.style.display=''; } else el.style.display='none'; }
+  if(src){ logoImg=new Image(); logoImg.src=src; } else logoImg=null; }
+document.addEventListener('click',e=>{ if(e.target.id==='themeBtn'){ state.config.theme=state.config.theme==='light'?'dark':'light'; try{ localStorage.setItem('sst-theme',state.config.theme); }catch(_){} save(); applyTheme(); } });
 function member(id){ return state.roster.find(m=>m.id===id); }
 function sortedRoster(){ return [...state.roster].sort((a,b)=>coreName(a.name).localeCompare(coreName(b.name))); }
 function esc(s){ return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
@@ -1091,7 +1151,7 @@ function renderMina(){
   renderMinaStand();
   renderMinaWeekly();
   renderMinaWeekChart();
-  renderMinaTrend();
+  renderMinaTrend(); renderRivalHist();
   setTimeout(()=>applySearch(document.getElementById('s-mina')),0);
   document.getElementById('minaTable').innerHTML=`<tr><th>Jugador</th>${MINA_PHASES.map(p=>`<th class="c">${p.id==='clasif'?'Clasif.':p.id.toUpperCase()}</th>`).join('')}<th class="c">✓</th></tr>`+
     rows.map(r=>`<tr data-n="${coreName(r.m.name)} ${(r.m.aliases||[]).join(' ')}"><td>${dot(r.m)}<span class="pl" data-player="${r.m.id}">${esc(r.m.name)}</span></td>${r.cells}<td class="c"><b>${r.done}/${r.ev||0}</b></td></tr>`).join('');
@@ -1109,6 +1169,7 @@ document.getElementById('minaCopy').onclick=()=>{
 };
 
 function editManual(ev,period,phase,memberId){
+  if(VIEWER){ toast('👀 Modo vista: solo el administrador puede corregir'); return; }
   const key=[ev,period,phase||''].join('|');
   const cur=scoresFor(ev,period,phase)[memberId];
   const v=prompt(`Puntaje de ${member(memberId).name}\n(deja vacío para quitar la corrección manual, escribe "x" para borrar el dato)`,cur?cur.score:'');
@@ -1296,12 +1357,19 @@ function renderRanking(){
   const evs=['mina','explo','bruma'].filter(e=>has[e]);
   const col=p=>p>=1?'#2ecc8f':p>=0.5?'#ffc048':'#ff5d6c';
   const sub=[has.mina?`Mina: semana del ${fmtDate(ui.minaWeek)}`:null,has.explo?`Exploración: desde ${fmtDate(seasons.explo)}`:null,has.bruma?`Brumarina: desde ${fmtDate(seasons.bruma)} (meta ${metaOf("bruma")} c/u)`:null].filter(Boolean).join(' · ');
+  const pod=[...rows].sort((a,b)=>(b.total-a.total)||(b.raw-a.raw)).slice(0,3);
+  document.getElementById('rankPodium').innerHTML=evs.length&&pod.length===3?`<div class="podium">
+    ${[1,0,2].map(i=>{ const r=pod[i]; return `<div class="pod p${i+1}"><div class="pod-name">${dot(r.m)}<span class="pl" data-player="${r.m.id}">${esc(r.m.name)}</span></div>
+      <div class="pod-pct">${Math.round(r.total*100)}%</div><div class="pod-step">${['🥇','🥈','🥉'][i]}<b>${i+1}</b></div></div>`; }).join('')}</div>`:'';
+  const rc=recognitions();
+  document.getElementById('rankReco').innerHTML=`<div class="row"><h3 class="grow" style="margin:0">🎖️ Reconocimientos${rc?` · semana del ${fmtDate(rc.wk)}`:''}</h3>${rc?'<button class="btn small" data-reco-img>⬇️ Imagen</button>':''}</div><div style="margin-top:10px">${recoHtml(rc)}</div>`;
+  const stk=id=>{ const s=streakInfo(id).streak; return s>=2?`<span class="streak" title="${s} semanas seguidas atacando en la Mina">🔥${s}</span>`:''; };
   document.getElementById('rankCard').innerHTML=!evs.length?'<div class="muted">Aún no hay datos. Sube capturas para ver el ranking.</div>':`
     <h2>SSTeam · Ranking de participación</h2>
     <div class="small" style="color:#9fb6e0;margin:4px 0 12px">${sub}<br>${dir()<0?'De mayor a menor':'De menor a mayor'} participación · generado el ${new Date().toLocaleDateString('es-MX',{day:'numeric',month:'long',year:'numeric'})}</div>
     <table>
       <tr><th>#</th><th>Jugador</th>${evs.map(e=>`<th class="c">${EVENTS[e].icon}</th>`).join('')}<th style="min-width:110px">Total</th></tr>
-      ${list.map((r,i)=>`<tr><td class="pos">${i+1}</td><td>${dot(r.m)}<span class="pl" data-player="${r.m.id}">${esc(r.m.name)}</span></td>
+      ${list.map((r,i)=>`<tr><td class="pos">${i+1}</td><td>${dot(r.m)}<span class="pl" data-player="${r.m.id}">${esc(r.m.name)}</span>${stk(r.m.id)}</td>
         ${evs.map(e=>{const p=r.parts[e];return `<td class="c" style="color:${col(p.pct)};font-weight:700">${e==='mina'?p.label:Math.round(p.pct*100)+'%'}</td>`;}).join('')}
         <td><div style="display:flex;align-items:center;gap:6px"><div class="bar" style="flex:1"><i style="width:${r.total*100}%;background:${col(r.total)}"></i></div><b style="color:${col(r.total)};min-width:38px;text-align:right">${Math.round(r.total*100)}%</b></div></td></tr>`).join('')}
     </table>
@@ -1324,10 +1392,11 @@ function drawSheet(cfg){
   const g=c.getContext('2d'); g.scale(S,S); g.textBaseline='middle';
   const bg=g.createLinearGradient(0,0,0,H); bg.addColorStop(0,'#0d2a63'); bg.addColorStop(1,'#061430'); g.fillStyle=bg; g.fillRect(0,0,W,H);
   g.fillStyle='rgba(124,196,255,.08)'; g.beginPath(); g.arc(W-120,40,180,0,Math.PI*2); g.fill();
+  if(logoImg&&logoImg.complete&&logoImg.naturalWidth){ g.save(); rrect(g,W-P-110,P-14,110,110,22); g.clip(); g.drawImage(logoImg,W-P-110,P-14,110,110); g.restore(); }
   g.fillStyle='#7cc4ff'; g.font=`700 18px ${SANS}`; g.fillText(cfg.kicker||'SSTEAM · SURVIVOR.IO',P,P+6);
   g.fillStyle='#fff'; g.font=`700 38px ${SERIF}`; g.fillText(fitText(g,cfg.title,W-P*2),P,P+48);
   g.font=`15px ${SANS}`; g.fillStyle='#b8cbef'; g.fillText(fitText(g,cfg.sub||'',W-P*2),P,P+92);
-  g.fillStyle='#8aa3cf'; g.font=`14px ${SANS}`; g.fillText(`${cfg.rows.length} jugadores · ${new Date().toLocaleString('es-MX',{day:'numeric',month:'long',year:'numeric',hour:'numeric',minute:'2-digit'})}`,P,P+118);
+  g.fillStyle='#8aa3cf'; g.font=`14px ${SANS}`; g.fillText(`${cfg.countText||cfg.rows.length+' jugadores'} · ${new Date().toLocaleString('es-MX',{day:'numeric',month:'long',year:'numeric',hour:'numeric',minute:'2-digit'})}`,P,P+118);
   let cx=P; g.font=`700 14px ${SANS}`;
   for(const [t,cl] of (cfg.chips||[])){ const w=g.measureText(t).width+24; if(cx+w>W-P){ break; } rrect(g,cx,P+136,w,28,14); g.fillStyle='rgba(255,255,255,.07)'; g.fill(); g.strokeStyle=cl; g.lineWidth=1.2; g.stroke(); g.fillStyle=cl; g.fillText(t,cx+12,P+150); cx+=w+10; }
   // columnas: la de nombre toma el espacio que sobra
@@ -1419,6 +1488,7 @@ function drawRanking(){
   const bg=g.createLinearGradient(0,0,0,H); bg.addColorStop(0,'#0d2a63'); bg.addColorStop(1,'#061430');
   g.fillStyle=bg; g.fillRect(0,0,W,H);
   g.fillStyle='rgba(124,196,255,.08)'; g.beginPath(); g.arc(W-120,40,180,0,Math.PI*2); g.fill();
+  if(logoImg&&logoImg.complete&&logoImg.naturalWidth){ g.save(); rrect(g,W-P-110,P-14,110,110,22); g.clip(); g.drawImage(logoImg,W-P-110,P-14,110,110); g.restore(); }
   // encabezado
   g.fillStyle='#7cc4ff'; g.font=`700 18px ${SANS}`; g.fillText('SSTEAM · SURVIVOR.IO',P,P+6);
   g.fillStyle='#ffffff'; g.font=`700 40px ${SERIF}`; g.fillText('Ranking de participación',P,P+48);
@@ -1479,7 +1549,18 @@ document.getElementById('dlRank').onclick=()=>{
 };
 
 // ====== Miembros ======
+document.addEventListener('click',e=>{
+  if(e.target.id==='logoPick') document.getElementById('logoFile').click();
+  if(e.target.id==='logoDel'){ delete state.config.logo; save(); applyLogo(); renderMembers(); }
+});
+document.addEventListener('change',async e=>{
+  if(e.target.id!=='logoFile') return; const f=e.target.files[0]; if(!f) return;
+  const bmp=await createImageBitmap(f), n=256, c=document.createElement('canvas'); c.width=c.height=n;
+  const g=c.getContext('2d'), m=Math.min(bmp.width,bmp.height); g.drawImage(bmp,(bmp.width-m)/2,(bmp.height-m)/2,m,m,0,0,n,n);
+  state.config.logo=c.toDataURL('image/png'); save(); applyLogo(); renderMembers(); toast('Logo guardado ✅'); e.target.value='';
+});
 function renderMembers(){
+  const lp=document.getElementById('logoPrev'); if(lp){ lp.src=state.config.logo||''; lp.style.visibility=state.config.logo?'visible':'hidden'; }
   document.getElementById('memberCount').textContent=`${state.roster.length} miembros. Puedes corregir el nombre tocándolo.`;
   document.getElementById('memberTable').innerHTML='<tr><th>Color</th><th>Nombre</th><th>También reconocido como</th><th></th></tr>'+
     sortedRoster().map(m=>`<tr class="member-row" data-m="${m.id}"><td><input type="color" value="${mcol(m)}" data-a="color" style="width:42px;height:32px;padding:2px"></td><td><input value="${esc(m.name)}" data-a="name"></td>
@@ -1510,6 +1591,24 @@ document.getElementById('exportJson').onclick=()=>{
   const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(state,null,1)],{type:'application/json'}));
   a.download=`respaldo-participacion-${stamp()}.json`; a.click();
   state.lastBackup=Date.now(); save(); toast('Respaldo descargado ✅');
+};
+// ---- Publicar para el clan: genera datos.json (sin fotos) para subirlo a GitHub ----
+function publishData(){
+  const s=JSON.parse(JSON.stringify(state));
+  s.batches=(s.batches||[]).map(b=>{ delete b.thumb; delete b.img; b.rows=(b.rows||[]).map(r=>{ delete r.img; delete r.cand; return r; }); return b; });
+  delete s.lastBackup;
+  return JSON.stringify({publishedAt:Date.now(),state:s});
+}
+document.getElementById('publishBtn').onclick=async()=>{
+  const txt=publishData(), blob=new Blob([txt],{type:'application/json'});
+  if(window.showSaveFilePicker){
+    try{ const h=await showSaveFilePicker({suggestedName:'datos.json',types:[{description:'Datos del clan',accept:{'application/json':['.json']}}]});
+      const w=await h.createWritable(); await w.write(blob); await w.close();
+      toast('✅ datos.json guardado. Ahora súbelo con git push'); return; }
+    catch(e){ if(e&&e.name==='AbortError') return; }
+  }
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='datos.json'; a.click();
+  toast('✅ datos.json descargado. Muévelo a la carpeta del proyecto y haz git push');
 };
 document.getElementById('importJson').onclick=()=>document.getElementById('importFile').click();
 document.getElementById('importFile').onchange=async e=>{
@@ -1555,6 +1654,44 @@ function weekStat(week,id,md,ph){
   for(const p of MINA_PHASES.filter(x=>!ph||ph==='all'||x.id===ph)){ if(md[p.id].evaluated) ev++; const s=md[p.id].scores[id]; if(s&&s.score>0){ pts+=s.score; done++; } }
   return {week,pts,done,ev,att:ev?done/ev:0};
 }
+// ---- Rachas, inactividad y reconocimientos ----
+function weekOver(w){ return new Date()>=minaWindow(w,'r3').end; }
+function streakInfo(id,upto){
+  const ws=minaWeeks().filter(w=>(!upto||w<=upto)&&MINA_PHASES.some(p=>minaWeek(w)[p.id].evaluated)); let streak=0,inactive=0;
+  for(let i=ws.length-1;i>=0;i--){ const s=weekStat(ws[i],id);
+    if(!weekOver(ws[i])&&s.done===0) continue; // semana en curso: aún puede atacar
+    if(s.done>0){ if(inactive) break; streak++; } else { if(streak) break; inactive++; } }
+  return {streak,inactive};
+}
+function recoWeek(){ const ws=minaWeeks().filter(w=>MINA_PHASES.some(p=>minaWeek(w)[p.id].evaluated)); return ws.includes(ui.minaWeek)?ui.minaWeek:ws[ws.length-1]; }
+function recognitions(wk){
+  wk=wk||recoWeek(); if(!wk) return null; const md=minaWeek(wk);
+  if(!MINA_PHASES.some(p=>md[p.id].evaluated)) return null;
+  const prev=minaWeeks().filter(w=>w<wk).pop(), pm=prev&&minaWeek(prev);
+  const com=pm?MINA_PHASES.filter(p=>md[p.id].evaluated&&pm[p.id].evaluated):[];
+  const sum=(m,id)=>com.reduce((t,p)=>t+(((m[p.id].scores[id]||{}).score)||0),0);
+  const rows=state.roster.map(m=>{ const s=weekStat(wk,m.id,md); const before=com.length?sum(pm,m.id):0; return {m,pts:s.pts,done:s.done,st:streakInfo(m.id,wk).streak,d:com.length&&before>0?sum(md,m.id)-before:null}; });
+  const by=(f,k)=>rows.filter(f).sort(k).slice(0,3);
+  return {wk,prev,
+    mvp:by(r=>r.pts>0,(a,b)=>b.pts-a.pts),
+    cons:by(r=>r.st>0,(a,b)=>(b.st-a.st)||(b.pts-a.pts)),
+    imp:by(r=>r.d>0,(a,b)=>b.d-a.d)};
+}
+const RECO=[['mvp','🏆','MVP de la semana',r=>`${nf(r.pts)} pts`],['cons','🔥','Más constante',r=>`${r.st} ${r.st===1?'semana':'semanas'} seguidas`],['imp','📈','Mayor mejora',r=>`+${nf(r.d)} pts`]];
+function recoHtml(rc,compact){
+  if(!rc) return '<div class="small muted">Aún no hay semanas de Mina con datos.</div>';
+  return `<div class="reco">${RECO.map(([k,ic,t,f])=>{ const L=rc[k];
+    return `<div class="reco-c"><div class="reco-ic">${ic}</div><div class="small muted">${t}</div>
+      ${L.length?`<div class="reco-w">${dot(L[0].m)}<span class="pl" data-player="${L[0].m.id}">${esc(L[0].m.name)}</span></div><div class="reco-v">${f(L[0])}</div>
+      ${compact?'':L.slice(1).map((r,i)=>`<div class="small muted">${i+2}º ${esc(r.m.name)} · ${f(r)}</div>`).join('')}`:`<div class="small muted" style="margin-top:6px">${k==='imp'&&!rc.prev?'Se calcula cuando haya una semana anterior.':'Sin datos'}</div>`}</div>`; }).join('')}</div>`;
+}
+function drawRecoImage(rc){
+  const rows=[]; for(const [k,ic,t,f] of RECO) rc[k].forEach((r,i)=>rows.push([{t:'text',v:i?`      ${i+1}º lugar`:`${ic}  ${t}`,c:i?'#8aa3cf':'#ffd166'},{t:'name',v:r.m.name,m:r.m},{t:'pill',v:f(r),c:i?'#7cc4ff':'#2ecc8f'}]));
+  return drawSheet({kicker:'SSTEAM · RECONOCIMIENTOS',title:'Reconocimientos de la semana',sub:`Mina lunar · semana del ${fmtDate(rc.wk)} al ${fmtDate(addDays(rc.wk,7))}`,countText:'¡Felicidades a todos! 🎉',
+    cols:[{h:'RECONOCIMIENTO',w:330},{h:'JUGADOR'},{h:'LOGRO',w:250,al:'c'}],rows,
+    note:'MVP = más puntos en la semana · Constante = semanas seguidas atacando · Mejora = más puntos que la semana anterior (mismas fases).'});
+}
+document.addEventListener('click',e=>{ if(e.target.closest('[data-reco-img]')){ const rc=recognitions(); if(rc) saveCanvas(drawRecoImage(rc),'reconocimientos'); } });
 function playerHistory(id,ph){ return minaWeeks().filter(w=>!ph||ph==='all'||minaWeek(w)[ph].evaluated).map(w=>weekStat(w,id,null,ph)); }
 const kfmt=v=>v>=1000?(Math.round(v/100)/10)+'k':String(v);
 // etiqueta de semana; en rondas agrega el debuff del rival (cada ronda es distinta)
@@ -1986,6 +2123,21 @@ function renderMinaWeekChart(){
       <div class="wbt">${r.seg.map(x=>x.v>0?`<i title="${x.p.name}: ${nf(x.v)}" style="width:${x.v/max*100}%;background:${PHASE_COL[x.p.id]}"></i>`:'').join('')}${r.tot?'':'<em>no atacó</em>'}</div>
       <b style="color:${r.done===evs.length?'var(--ok)':r.done?'var(--warn)':'var(--bad)'}">${nf(r.tot)} <span class="small muted">${r.done}/${evs.length}</span></b></div>`).join('')}</div>`;
 }
+function renderRivalHist(){
+  const box=document.getElementById('minaRivalHist'); if(!box) return; const H={};
+  for(const w of Object.keys(state.minaRounds||{}).sort()) for(const ph of ['r1','r2','r3']){ const c=roundCfg(w,ph); if(!c.rival) continue;
+    const rr=roundResult(w,ph), h=H[c.rival]=H[c.rival]||{name:c.rival,n:0,W:0,D:0,L:0,pf:0,pa:0,last:w,med:null,list:[]};
+    h.n++; h.last=w; const rv=rivalsOf(w).find(x=>x.name===c.rival); if(rv&&rv.medals) h.med=rv.medals;
+    if(rr.known){ h.pf+=rr.pts; h.pa+=rr.rivalPts; rr.pts>rr.rivalPts?h.W++:rr.pts<rr.rivalPts?h.L++:h.D++; }
+    h.list.push(`${fmtDate(w)} ${MINA_PHASES.find(p=>p.id===ph).name.replace(/ \(.*\)/,'')}: ${rr.known?`${rr.pts}–${rr.rivalPts}`:'⏳'}`); }
+  const L=Object.values(H).sort((a,b)=>b.last.localeCompare(a.last)||b.n-a.n);
+  const tot=L.reduce((t,h)=>({W:t.W+h.W,D:t.D+h.D,L:t.L+h.L}),{W:0,D:0,L:0});
+  box.innerHTML=`<h3 style="margin-top:0">⚔️ Historial contra rivales</h3>`+(!L.length?'<div class="small muted">Cuando elijas el clan rival en cada ronda, aquí se irá guardando el récord contra cada uno.</div>':`
+    <div class="small" style="margin-bottom:8px">Récord total: <b style="color:var(--ok)">${tot.W} ganadas</b> · <b style="color:var(--warn)">${tot.D} empates</b> · <b style="color:var(--bad)">${tot.L} perdidas</b></div>
+    <table><tr><th>Clan</th><th class="c">Rondas</th><th class="c">G-E-P</th><th class="c">Puntos</th><th class="c">Medallas</th><th>Detalle</th></tr>
+    ${L.map(h=>`<tr><td><b>${esc(h.name)}</b></td><td class="c">${h.n}</td><td class="c"><span style="color:var(--ok)">${h.W}</span>-<span style="color:var(--warn)">${h.D}</span>-<span style="color:var(--bad)">${h.L}</span></td>
+      <td class="c">${h.pf}–${h.pa}</td><td class="c">${h.med?nf(h.med):'—'}</td><td class="small muted">${h.list.join(' · ')}</td></tr>`).join('')}</table>`);
+}
 function renderMinaTrend(){
   const box=document.getElementById('minaTrend'); if(!box) return;
   const tp=ui.trendPhase||'all';
@@ -2077,6 +2229,8 @@ function openPlayer(id){
     <div class="stats" style="margin-top:10px">
       <div class="stat"><span class="small muted">Participación total</span><b style="color:${cl(i.total)}">${Math.round(i.total*100)}%</b></div>
       <div class="stat"><span class="small muted">Lugar en el ranking</span><b>${i.pos?`#${i.pos}`:'—'}<span class="small muted"> de ${i.n}</span></b></div>
+      ${(()=>{ const s=streakInfo(id); return s.inactive>=1?`<div class="stat"><span class="small muted">Mina</span><b style="color:var(--bad)">😴 ${s.inactive} ${s.inactive===1?'semana':'semanas'} sin atacar</b></div>`
+        :`<div class="stat"><span class="small muted">Racha en la Mina</span><b style="color:#ff9f43">🔥 ${s.streak} ${s.streak===1?'semana':'semanas'} seguidas</b></div>`; })()}
     </div>
     <h3>📈 Progreso en la Mina (por semana)</h3>
     ${(()=>{ const h=playerHistory(id).slice(-12), vals=h.map(x=>x.pts);
@@ -2160,6 +2314,8 @@ function renderHome(){
   }
   for(const ev of ['explo','bruma']){ const season=currentSeason(ev), ms=seasonEnd(ev,season)-now;
     if(ms>0&&ms<2*864e5) alerts.push(`<div class="alert warn">⏰ <b>${EVENTS[ev].name}</b> cierra en ${fmtLeft(ms)}. Es buen momento para mandar el mensaje de faltantes.</div>`); }
+  { const ina=state.roster.map(m=>({m,n:streakInfo(m.id).inactive})).filter(x=>x.n>=2).sort((a,b)=>b.n-a.n);
+    if(ina.length) alerts.push(`<div class="alert bad">🚨 <b>Inactivos 2+ semanas en la Mina (${ina.length}):</b> ${ina.map(x=>`<span class="pl" data-player="${x.m.id}">${esc(x.m.name)}</span> <span class="small muted">(${x.n} sem)</span>`).join(', ')}</div>`); }
   const lb=state.lastBackup, dd=lb?Math.floor((Date.now()-lb)/864e5):null;
   if(state.batches.length&&(lb==null||dd>=3)) alerts.push(`<div class="alert info">💾 ${lb==null?'Aún no has hecho un respaldo.':`Tu último respaldo fue hace ${dd} días.`} <button class="btn small" data-go="miembros" style="margin-left:6px">Hacer respaldo</button></div>`);
   document.getElementById('s-inicio').innerHTML=`
@@ -2167,6 +2323,7 @@ function renderHome(){
     <div class="small muted" style="margin-bottom:8px">${fmtWhen(now)} · ${N} miembros · Toca un nombre para ver su ficha.</div>
     ${alerts.join('')}
     <div class="hero">${cards.join('')}</div>
+    ${(()=>{ const rc=recognitions(); return rc?`<div class="card" style="margin-top:12px"><div class="row"><h3 class="grow" style="margin:0">🎖️ Reconocimientos · semana del ${fmtDate(rc.wk)}</h3><button class="btn small" data-reco-img>⬇️ Imagen</button></div><div style="margin-top:10px">${recoHtml(rc,true)}</div></div>`:''; })()}
     <div class="row" style="margin-top:12px">
       <button class="btn" data-go="subir">📤 Subir capturas</button>
       <button class="btn sec" data-go="ranking">🏆 Ver ranking</button>
@@ -2341,10 +2498,21 @@ function spinWheel(pool,winnerId,title){
       const seg=under(rot); if(seg!==lastSeg){ lastSeg=seg; tick(); }
       if(k<1) requestAnimationFrame(frame);
       else { const w=pool.find(x=>x.m.id===winnerId);
-        ov.querySelector('#wheelWin').innerHTML=`🏆 ${dot(w.m)}${esc(w.m.name)}`; fanfare();
+        ov.querySelector('#wheelWin').innerHTML=`🏆 ${dot(w.m)}${esc(w.m.name)}`; fanfare(); confetti();
         setTimeout(()=>resolve(),wheelFast?700:1600); } };
     drawWheel(g,R,pool,start); requestAnimationFrame(frame);
   });
+}
+function confetti(){
+  const c=document.createElement('canvas'); c.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:60';
+  c.width=innerWidth; c.height=innerHeight; document.body.appendChild(c); const g=c.getContext('2d');
+  const cols=['#ffd166','#2ecc8f','#7cc4ff','#ff5d6c','#a78bfa','#f472b6'];
+  const P=Array.from({length:160},()=>({x:c.width/2+(Math.random()-.5)*120,y:c.height*0.35,vx:(Math.random()-.5)*14,vy:-Math.random()*14-4,r:Math.random()*Math.PI,vr:(Math.random()-.5)*.3,w:6+Math.random()*6,h:8+Math.random()*8,c:cols[Math.random()*cols.length|0]}));
+  const t0=performance.now();
+  const f=now=>{ const el=now-t0; g.clearRect(0,0,c.width,c.height);
+    for(const p of P){ p.vy+=0.35; p.vx*=0.99; p.x+=p.vx; p.y+=p.vy; p.r+=p.vr; g.save(); g.translate(p.x,p.y); g.rotate(p.r); g.globalAlpha=Math.max(0,1-el/2600); g.fillStyle=p.c; g.fillRect(-p.w/2,-p.h/2,p.w,p.h); g.restore(); }
+    if(el<2600) requestAnimationFrame(f); else c.remove(); };
+  requestAnimationFrame(f);
 }
 function closeWheel(){ const ov=document.getElementById('wheelModal'); if(ov) ov.remove(); wheelFast=false; }
 
@@ -2449,7 +2617,33 @@ drop.ondragleave=()=>drop.classList.remove('hover');
 drop.ondrop=e=>{e.preventDefault();drop.classList.remove('hover');enqueue(e.dataTransfer.files);};
 document.addEventListener('paste',e=>{ const fs=[...(e.clipboardData?.files||[])]; if(fs.length) enqueue(fs); });
 
+applyTheme(); applyLogo();
 renderBatches(); renderAll();
+// ---- Modo vista para el clan ----
+function viewerBar(ts){
+  document.getElementById('viewerBar').innerHTML=`<div class="vbar"><span class="grow">👀 <b>Modo vista del clan</b> · datos publicados el ${new Date(ts).toLocaleString('es-MX',{day:'numeric',month:'long',hour:'numeric',minute:'2-digit'})}</span>
+    <button class="btn sec small" id="iAmAdmin">Soy administrador</button></div>`;
+}
+document.addEventListener('click',e=>{ if(e.target.id==='iAmAdmin'&&confirm('¿Eres el administrador? La app usará los datos guardados en este dispositivo y podrás subir capturas.')){ try{ localStorage.setItem(OWNER_KEY,'1'); }catch(_){} location.reload(); } });
+(async function startViewer(){
+  if(IS_OWNER||!/^https?:$/.test(location.protocol)) return;
+  try{
+    const r=await fetch('datos.json?t='+Date.now(),{cache:'no-store'}); if(!r.ok) return;
+    const pub=await r.json(); if(!pub||!pub.state||!pub.state.roster) return;
+    VIEWER=true; state=pub.state; document.body.classList.add('viewer');
+    try{ const t=localStorage.getItem('sst-theme'); if(t) state.config.theme=t; }catch(_){}
+    applyTheme(); applyLogo(); viewerBar(pub.publishedAt); renderAll();
+  }catch(e){}
+})();
+// ---- Respaldo semanal automático (solo el administrador) ----
+let autoBk=false;
+document.addEventListener('pointerdown',()=>{
+  if(autoBk||VIEWER) return; autoBk=true;
+  const real=state.batches.some(b=>!String(b.sig||'').startsWith('seed|')), lb=state.lastBackup;
+  if(real&&(!lb||Date.now()-lb>7*864e5)) setTimeout(()=>{ document.getElementById('exportJson').click(); toast('💾 Respaldo semanal automático descargado'); },300);
+},true);
+// ---- App instalable (PWA) ----
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
 </html>
