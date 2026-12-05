@@ -410,10 +410,21 @@ function simToText(core, toks){
 }
 function bestMatches(texts, members){
   const toks=[].concat(...texts.map(tokens));
-  const out=[];
+  const out=[], byCore={};
+  for(const m of members){ const c=coreName(m.name); (byCore[c]=byCore[c]||[]).push(m); }
   for(const m of members){
     const cores=[coreName(m.name), ...(m.aliases||[])];
     let s=0; for(const c of cores) s=Math.max(s,simToText(c,toks));
+    // nombre de una sola letra (p. ej. "M☆"): solo cuenta si esa letra se leyó sola
+    if(coreName(m.name).length===1&&texts.some(t=>{ const k=tokens(t); return k.length===1&&k[0]===coreName(m.name); })) s=Math.max(s,0.9);
+    // Dos cuentas con el mismo nombre (p. ej. "ˢˢRIZOAK21" y "ˢˢ RIZOAK21 [Líder]"): en el juego una sale pegada
+    // ("ssRIZOAK21") y la otra separada ("ss · RIZOAK21"). Se decide por cómo viene escrito.
+    if(byCore[coreName(m.name)].length>1 && s>0){
+      const base=String(m.name).replace(/\[.*?\]/g,'').trim(), spacedName=/\S\s+\S/.test(base);
+      const main=tokens(base).sort((a,b)=>b.length-a.length)[0]||'';
+      const tSp=toks.includes(main), tGl=toks.some(t=>t!==main&&t.length>main.length&&t.endsWith(main));
+      if(tSp!==tGl) s+= (spacedName===tSp)?0.06:-0.06;
+    }
     out.push({id:m.id,sim:s});
   }
   return out.sort((a,b)=>b.sim-a.sim);
@@ -473,7 +484,7 @@ try{ if(localStorage.getItem(OWNER_KEY)!=='0'&&(state.batches||[]).some(b=>!Stri
 const IS_OWNER=(()=>{ try{ return localStorage.getItem(OWNER_KEY)==='1'; }catch(e){ return false; } })();
 let VIEWER=false;
 // Nombres temporales en el juego (bromas a Chuy): se reconocen como su dueño real
-const KNOWN_ALIASES={'ˢˢLUCIFER':['chuymaricon'],'Kaiju ✮ No.8':['chuygei'],'~KalEl':['chuygay']};
+const KNOWN_ALIASES={'ˢˢLUCIFER':['chuymaricon'],'Kaiju ✮ No.8':['chuygei'],'~KalEl':['chuygay'],'M':['mm','mx']};
 for(const [name,als] of Object.entries(KNOWN_ALIASES)){
   const m=state.roster.find(x=>coreName(x.name)===coreName(name)); if(!m) continue;
   m.aliases=m.aliases||[]; for(const a of als) if(!m.aliases.includes(a)) m.aliases.push(a);
@@ -632,16 +643,16 @@ function analyze(canvas){
   }
   const vmax=Math.max(...votes); if(vmax>=Math.max(6,bh*0.25)) tab=votes.indexOf(vmax);
   const light=lum(...card)>160;
-  // Tu propia fila sale resaltada en color durazno (en la lista y fija abajo): también se lee
-  if(light){
+  // Tu propia fila sale resaltada (durazno en Brumarina, amarilla en las listas oscuras): también se lee
+  {
     const med=bands.map(b=>b.y1-b.y0).sort((a,b)=>a-b)[Math.floor(bands.length/2)];
-    const peach=p=>p[0]>=240&&Math.abs(p[1]-223)<=14&&Math.abs(p[2]-191)<=16;
+    const hlc=light?(p=>p[0]>=240&&Math.abs(p[1]-223)<=14&&Math.abs(p[2]-191)<=16):(p=>p[0]>=225&&p[1]>=150&&p[1]<=235&&p[2]<=90);
     let hb=[],hc=null;
-    for(let y=0;y<H;y++){ let c=0; for(let x=Math.round(X0);x<=X1;x+=2) if(peach(px(x,y))) c++;
+    for(let y=0;y<H;y++){ let c=0; for(let x=Math.round(X0);x<=X1;x+=2) if(hlc(px(x,y))) c++;
       if(c*2>(X1-X0)*0.25){ if(hc&&y<=hc.y1+3) hc.y1=y; else { hc={y0:y,y1:y,x0:X0,x1:X1,hl:true}; hb.push(hc); } } }
     hb=hb.filter(b=>(b.y1-b.y0)>=med*0.8&&(b.y1-b.y0)<=med*1.5&&!bands.some(n=>b.y0<n.y1&&b.y1>n.y0));
-    const lastY=bands[bands.length-1].y1;
-    hb.forEach(b=>{ if(b.y0>lastY) b.pinned=true; });
+    // en Brumarina tu fila también va fija hasta abajo (fuera de la lista): esa se ignora
+    hb.forEach(b=>{ if(light&&b.y0>H*0.84) b.pinned=true; });
     hb=hb.filter(b=>!b.pinned); // la barra fija de abajo repite tu fila: se ignora (tu fila se lee cuando sale en la lista)
     bands=[...bands,...hb].sort((a,b)=>a.y0-b.y0);
   }
@@ -731,6 +742,16 @@ async function ocrRows(canvas,a){
       const rt=r.data.text.trim(); texts.push(rt); rowScore=parseRowScore(rt);
       m=bestMatches(texts,state.roster);
     }
+    if(!m.length || m[0].sim<MATCH_MIN){
+      // segundo intento: solo la zona del nombre (sin avatar), como palabra suelta y como línea
+      for(const [fx,psm] of [[0.27,'7'],[0.37,'8'],[0.27,'13'],[0.37,'7']]){
+        await names.setParameters({tessedit_pageseg_mode:psm});
+        const r2=await names.recognize(crop(canvas,Math.round(a.X0+(a.X1-a.X0)*fx),b.y0,Math.round(split),b.y1,nameMode,220,true));
+        const t2=r2.data.text.trim(); if(t2) texts.push(t2);
+        m=bestMatches(texts,state.roster); if(m.length&&m[0].sim>=MATCH_MIN) break;
+      }
+      await names.setParameters({tessedit_pageseg_mode:'7'});
+    }
     rows.push({text:texts.filter(Boolean).join(' / '), cand:m.slice(0,3), score:chooseScore(cropScore,rowScore), img:rowPic(canvas,a.X0,b.y0,a.X1,b.y1), pinned:!!b.pinned, _b:b});
   }
   await recheckNumbers(canvas,a,rows,nums);
@@ -740,9 +761,19 @@ async function ocrRows(canvas,a){
 // se lee otra vez con otros ajustes y se queda el valor que cuadra con sus vecinos.
 async function recheckNumbers(canvas,a,rows,nums){
   const list=rows.filter(r=>!r.pinned), numX=a.X0+(a.X1-a.X0)*(a.light?0.78:0.74);
-  const known=(i,dir)=>{ for(let j=i+dir;j>=0&&j<list.length;j+=dir) if(list[j].score!=null) return list[j].score; return null; };
+  const readN=async(b,mode,th,psm)=>{ const h=b.y1-b.y0; await nums.setParameters({tessedit_pageseg_mode:psm});
+    const t=await nums.recognize(crop(canvas,Math.round(numX),Math.round(b.y0+h*0.12),a.X1,Math.round(b.y1-h*0.12),mode,th,true)); const v=parseDigits(t.data.text); return v==null?null:+v; };
+  // Brumarina: cada número se lee dos veces con ajustes distintos; si no coinciden, decide una tercera lectura
+  if(a.light) for(const r of list){
+    const v2=await readN(r._b,'white2',120,'7'); if(v2===r.score) continue;
+    const v3=await readN(r._b,'white',84,'8');
+    if(v3!=null&&(v3===v2||v3===r.score)) r.score=v3; else if(r.score==null&&v2!=null) r.score=v2;
+  }
+  let skip=new Set();
+  const known=(i,dir)=>{ for(let j=i+dir;j>=0&&j<list.length;j+=dir) if(list[j].score!=null&&!skip.has(list[j])) return list[j].score; return null; };
   const doubtful=[]; list.forEach((r,i)=>{ const p=known(i,-1), n=known(i,1);
     if(r.score==null || (p!=null&&r.score>p) || (n!=null&&r.score<n) || (a.light&&r.score===0)) doubtful.push(r); });
+  skip=new Set(doubtful); // los límites se toman de los vecinos que sí cuadran
   rows.filter(r=>r.pinned&&(r.score==null||(a.light&&r.score===0))).forEach(r=>doubtful.push(r));
   if(!doubtful.length) return;
   const tries=a.light?[['white2',120,'7'],['white',84,'8'],['white',120,'7'],['white2',60,'8']]:[['white',120,'7'],['white',60,'8'],['white2',84,'7']];
@@ -920,12 +951,19 @@ async function parseRoundScreen(canvas){
   await names.setParameters({tessedit_pageseg_mode:'6'});
   try{
     const top=await names.recognize(grayCanvas(canvas,0,0,W,Math.round(H*0.22),sc));
-    if(!/enfrentamiento|ronda|alineaci|clanes/i.test(top.data.text)) return null;
+    if(!/enfrentamiento|ronda|alineaci|clanes/i.test(top.data.text)){
+      // la tabla de clanes es una ventana encima y el encabezado queda oscurecido: se busca su texto
+      const mid=await names.recognize(grayCanvas(canvas,0,Math.round(H*0.22),W,Math.round(H*0.26),sc,200));
+      if(/gana\s*1\s*punto|defensa\s+efectiva|mismos\s+puntos/i.test(mid.data.text)) return await parseStandings(canvas,names);
+      return null;
+    }
     await names.setParameters({tessedit_pageseg_mode:'11'});
     const full=await names.recognize(grayCanvas(canvas,0,0,W,H,sc),{},{blocks:true,text:true});
     const text=full.data.text.replace(/\s+/g,' '), words=wordsOf(full.data);
     const rm=[...(top.data.text+' '+text).matchAll(/ronda\s*(\d)/gi)].map(m=>+m[1]).find(n=>n>=1&&n<=3);
     const info={round:rm?'r'+rm:null};
+    // Tabla de clanes ("Gana 1 punto por un ataque o defensa…"): puntos y emblemas de los 4 clanes
+    if(/gana\s*1\s*punto|defensa\s+efectiva/i.test(text)) return await parseStandings(canvas,names);
     // Pantalla "Alineación de ataque del jefe aliado": 17290/21100
     const fr=text.match(/(\d{3,6})\s*\/\s*(\d{3,6})/);
     if(/alineaci|conseguidos/i.test(text)&&fr){ info.type='atk'; info.rivalEmblems=+fr[1]; info.rivalGoal=+fr[2];
@@ -948,6 +986,62 @@ async function parseRoundScreen(canvas){
     }
     return info;
   } finally { await names.setParameters({tessedit_pageseg_mode:'7'}); }
+}
+// Lee la tabla de clanes por columnas (así el ícono de medalla no se mezcla con los números)
+async function parseStandings(canvas,names){
+  const W=canvas.width, H=canvas.height;
+  // 1) dónde está cada tarjeta: fondo gris-azulado; la nuestra es amarilla
+  const d=canvas.getContext('2d').getImageData(0,0,W,H).data, px=(x,y)=>{const i=(y*W+x)*4; return [d[i],d[i+1],d[i+2]];};
+  const bandsOf=test=>{ const out=[]; let cur=null; for(let y=0;y<H;y++){ let c=0,n=0; for(let x=Math.round(W*0.08);x<W*0.92;x+=3){ n++; if(test(px(x,y))) c++; }
+      if(c/n>0.2){ if(cur&&y<=cur.y1+6) cur.y1=y; else { cur={y0:y,y1:y}; out.push(cur); } } } return out.filter(b=>b.y1-b.y0>H*0.03).map(b=>(b.y0+b.y1)/2); };
+  const cards=bandsOf(p=>Math.abs(p[0]-89)<12&&Math.abs(p[1]-98)<12&&Math.abs(p[2]-122)<12);
+  const yel=bandsOf(p=>p[0]>225&&p[1]>150&&p[1]<235&&p[2]<90);
+  if(cards.length<2) return {type:'stand',emb:[],pts:[],names:[],our:null};
+  const sp=cards[1]-cards[0];
+  const rel=[...cards.map(y=>Math.round((y-cards[0])/sp))];
+  const yr=yel.map(y=>(y-cards[0])/sp).filter(r=>r>-1.3&&r<3.3&&Math.abs(r-Math.round(r))<0.3).map(Math.round);
+  if(yr.length) rel.push(yr[0]);
+  const first=Math.min(...rel), our=yr.length?yr[0]-first:null;
+  // 2) cada tarjeta por separado: nombre (mitad de arriba), puntos y emblemas (renglón de abajo)
+  const emb=[],pts=[],nms=[];
+  await names.setParameters({tessedit_pageseg_mode:'6'});
+  for(let i=0;i<4;i++){
+    // el fondo gris solo cubre la parte de arriba de la tarjeta: la ventana se recorre hacia abajo
+    const yc=cards[0]+(first+i)*sp, y0=Math.max(0,Math.round(yc-sp*0.4)), y1=Math.min(H,Math.round(yc+sp*0.6));
+    if(y1-y0<sp*0.5) break;
+    const e=(await names.recognize(grayCanvas(canvas,Math.round(W*0.412),y0,Math.round(W*0.128),y1-y0,2,200))).data.text;
+    const em=(e.match(/\d{4,6}/g)||[]).map(Number).filter(v=>v>=100&&v<200000);
+    emb.push(em.length?Math.max(...em):null);
+    const pl=(await names.recognize(grayCanvas(canvas,Math.round(W*0.285),y0,Math.round(W*0.085),y1-y0,2,200))).data.text.split('\n').map(l=>l.trim()).filter(l=>/[0-6]$/.test(l)&&l.replace(/\s/g,'').length<=3);
+    pts.push(pl.length?+pl[pl.length-1].slice(-1):null);
+    const nl=(await names.recognize(grayCanvas(canvas,Math.round(W*0.27),y0,Math.round(W*0.30),y1-y0,2,200))).data.text.split('\n').map(l=>l.trim()).filter(l=>(l.match(/[a-z]/gi)||[]).length>=3&&!/\d{4,}/.test(l));
+    nms.push(nl[0]||'');
+  }
+  await names.setParameters({tessedit_pageseg_mode:'7'});
+  return {type:'stand',emb,pts,names:nms,our};
+}
+function applyStandings(info){
+  const wk=ui.minaWeek, notes=[];
+  if(info.emb.filter(v=>v!=null).length<2){ return {notes:['no pude leer la tabla; escribe puntos y emblemas a mano en “Clasificación de clanes”']}; }
+  const rv=rivalsOf(wk), slot=[null,null,null,null];
+  let our=info.our; if(our==null) our=info.names.findIndex(n=>n&&/s\s*s\s*t\s*e\s*a\s*m/i.test(n)); if(our<0) our=null;
+  if(our!=null) slot[our]=OUR_CLAN;
+  info.names.forEach((n,i)=>{ if(slot[i]||!n) return; const m=matchRival(wk,n); if(m&&!slot.includes(m.name)) slot[i]=m.name; });
+  let freeR=rv.filter(r=>!slot.includes(r.name)), freeS=[0,1,2,3].filter(i=>!slot[i]);
+  if(freeR.length===1&&freeS.length===1) slot[freeS[0]]=freeR[0].name;
+  else if(freeR.length>=2&&freeR.length===freeS.length){
+    // nombres ilegibles (p. ej. en chino): los emblemas solo suben, así que se conserva el orden que ya tenían
+    const prev=Object.fromEntries(standOf(wk).rows.map(r=>[r.name,r.emb]));
+    if(freeR.every(r=>prev[r.name]!=null)&&freeS.every(i=>info.emb[i]!=null)){
+      const R=[...freeR].sort((x,y)=>prev[y.name]-prev[x.name]), S=[...freeS].sort((x,y)=>info.emb[y]-info.emb[x]);
+      S.forEach((i,k)=>{ slot[i]=R[k].name; }); notes.push('(algunos nombres no se leyeron: los acomodé por sus emblemas anteriores)');
+    }
+  }
+  slot.forEach((n,i)=>{ if(!n) return; if(info.emb[i]!=null) setStand(wk,n,'emb',info.emb[i]); if(info.pts[i]!=null) setStand(wk,n,'pts',info.pts[i]);
+    notes.push(`${i+1}. ${n}: ${info.pts[i]!=null?info.pts[i]+' pts':'? pts'} · ${info.emb[i]!=null?nf(info.emb[i]):'?'}`); });
+  const miss=slot.map((n,i)=>n?null:i+1).filter(Boolean);
+  if(miss.length) notes.push(`⚠️ no supe qué clan va en el lugar ${miss.join(', ')}: escríbelo a mano`);
+  return {notes};
 }
 // Aplica lo leído a la ronda de la semana (y aprende medallas→emblemas si ya conocemos al rival)
 function matchRival(wk,nameRead){ const rv=rivalsOf(wk); if(!nameRead||!rv.length) return null; const toks=tokens(nameRead);
@@ -973,6 +1067,7 @@ function applyRoundInfo(info){
   if(!pick&&rv.length){ const used=new Set(['r1','r2','r3'].filter(x=>x!==ph).map(x=>roundCfg(wk,x).rival).filter(Boolean)); const left=rv.filter(r=>!used.has(r.name)); if(left.length===1){ pick=left[0]; how='por descarte'; } }
   if(pick){ setRoundCfg(wk,ph,'rival',pick.name); notes.push(`rival ${pick.name} (${how})`);
     if(pick.medals){ learnPair(pick.medals,info.goal); } }
+  else if(roundCfg(wk,ph).rival) notes.push(`rival ${roundCfg(wk,ph).rival}`);
   else notes.push('rival: elígelo en la lista'+(info.nameRead?` (se leyó “${info.nameRead}”)`:''));
   return {ph,notes};
 }
@@ -1003,6 +1098,9 @@ async function run(){
       const cv=await fileToCanvas(f); entry.thumb=thumb(cv);
       // ¿Es la pantalla de una ronda (jefe rival / alineación de ataque)?
       const rinfo=await parseRoundScreen(cv).catch(()=>null);
+      if(rinfo&&rinfo.type==='stand'){ const res=applyStandings(rinfo); save();
+        session.unshift({id:uid(),file:f.name,thumb:entry.thumb,info:`🏆 Clasificación de clanes · semana del ${fmtDate(ui.minaWeek)}: ${res.notes.join(' · ')}`});
+        doneCount++; renderBatches(); renderAll(); continue; }
       if(rinfo){ const res=applyRoundInfo(rinfo); save();
         session.unshift({id:uid(),file:f.name,thumb:entry.thumb,info:`⚔️ ${MINA_PHASES.find(p=>p.id===res.ph).name} · semana del ${fmtDate(ui.minaWeek)}: ${res.notes.join(' · ')}`});
         doneCount++; renderBatches(); renderAll(); continue; }
@@ -1054,7 +1152,15 @@ function memberOptions(sel){
 function phaseOptions(sel){ return MINA_PHASES.map(p=>`<option value="${p.id}" ${p.id===sel?'selected':''}>${p.name}</option>`).join(''); }
 // Una captura está "lista" cuando todo está asignado, con puntaje y en orden
 // En Exploración los puntajes solo pueden ser 0 o múltiplos de 100
-function batchDoubts(b){ const d=b.noOrder?b.rows.map(()=>false):orderCheck(b.rows); if(b.event==='explo') b.rows.forEach((r,i)=>{ if(r.score!=null&&r.score%100!==0) d[i]=true; }); return d; }
+// Misma persona en otra captura subida en el mismo rato (3 h) con otro número: una de las dos se leyó mal
+function conflictOf(b,r){ if(!r.memberId||r.score==null||b.source==='tabla') return null;
+  for(const o of state.batches){ if(o===b||o.event!==b.event||o.period!==b.period||(b.event==='mina'&&o.phase!==b.phase)||o.source==='tabla') continue;
+    if(Math.abs((o.ts||0)-(b.ts||0))>3*36e5) continue;
+    const x=o.rows.find(y=>y.memberId===r.memberId&&y.score!=null);
+    if(x&&x.score!==r.score&&!state.manual[[b.event,b.period,b.phase||''].join('|')]?.[r.memberId]) return x.score; }
+  return null; }
+function batchDoubts(b){ const d=b.noOrder?b.rows.map(()=>false):orderCheck(b.rows); if(b.event==='explo') b.rows.forEach((r,i)=>{ if(r.score!=null&&r.score%100!==0) d[i]=true; });
+  b.rows.forEach((r,i)=>{ if(conflictOf(b,r)!=null) d[i]=true; }); return d; }
 function batchOk(b){ return b && b.rows.length>0 && b.rows.every(r=>r.memberId&&r.score!=null) && !batchDoubts(b).some(Boolean); }
 function renderBatches(){
   const box=document.getElementById('batches');
@@ -1101,7 +1207,7 @@ function renderBatches(){
       <table>${b.rows.map((r,i)=>`<tr class="${r.memberId?'':'unm'}">
         <td title="${esc(r.text)}">${(e.rowImgs||[])[i]?`<img class="rowimg" src="${e.rowImgs[i]}">`:`<span class="ocr">${esc(r.text||'(vacío)')}</span>`}</td>
         <td><select data-row="${i}">${memberOptions(r.memberId)}</select></td>
-        <td><input type="number" min="0" ${b.event==='explo'?'step="100"':''} data-score="${i}" value="${r.score??''}" placeholder="?" class="${doubt[i]?'doubt':''}" title="${doubt[i]?(b.event==='explo'&&r.score%100!==0?'En Exploración solo hay 0 o múltiplos de 100':'No sigue el orden de mayor a menor: revisa este número'):''}"></td></tr>`).join('')}</table>
+        <td><input type="number" min="0" ${b.event==='explo'?'step="100"':''} data-score="${i}" value="${r.score??''}" placeholder="?" class="${doubt[i]?'doubt':''}" title="${doubt[i]?(conflictOf(b,r)!=null?`Otra captura dice ${conflictOf(b,r)}: revisa cuál es el correcto`:b.event==='explo'&&r.score%100!==0?'En Exploración solo hay 0 o múltiplos de 100':'No sigue el orden de mayor a menor: revisa este número'):''}"></td></tr>`).join('')}</table>
       </div>
     </div>`;
   }).join('') || '<div class="small muted" style="margin-top:10px">Aún no hay capturas en esta sesión.</div>';
