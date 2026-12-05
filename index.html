@@ -153,6 +153,9 @@ nav button .ns{display:none}
 @media (max-width:560px){ .chest{margin:30px 14px 46px} .chest-mk{font-size:10px} .chest-mk.alt b{margin-top:38px} }
 .roll{font-size:22px;font-weight:700;font-family:var(--serif);min-height:34px;margin:12px 0;color:#ffd166}
 .roll div{font-size:18px;margin:4px 0}
+.vsplit{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+.vtop td{padding:5px 6px} .vtop tr.win td{background:rgba(255,209,102,.12)}
+@media (max-width:700px){ .vsplit{grid-template-columns:1fr} }
 /* Ficha de jugador */
 .modal{position:fixed;inset:0;background:rgba(2,8,20,.7);display:none;align-items:flex-end;justify-content:center;z-index:30;backdrop-filter:blur(3px)}
 .modal.on{display:flex}
@@ -2071,10 +2074,19 @@ function renderRaffle(){
       <div class="row"><h3 class="grow" style="margin:0">1️⃣ Vicelíder <span class="muted small">(1 lugar · se sortea primero para que nadie gane doble)</span></h3></div>
       <div class="small muted" style="margin:6px 0">Base: <b>Brumarina</b> · cumplir su cuota (${metaOf('bruma')} 💎).</div>
       <div class="row" style="gap:14px">${opt('viceAvg','Arriba del promedio en Brumarina')}${opt('vMina','También Mina al 100%')}${opt('vExplo','También cuota de Exploración')}</div>
-      <div class="small" style="margin:8px 0"><b>${vicePool.length}</b> candidato(s):</div>
-      <div class="row" style="gap:6px">${vicePool.map(x=>chip(x,` <span class="muted">${x.b}💎</span>`)).join('')||'<span class="small" style="color:var(--warn)">Nadie cumple todos los requisitos. Revisa los datos o quita el requisito del promedio.</span>'}</div>
-      <div id="rollVice" class="roll">${viceDone?`🏆 ${dot(member(cur.vice))}${esc(rName(cur.vice))}`:''}</div>
-      <div class="row">${viceDone?`<button class="btn sec small" data-rredo="vice">↺ Rehacer este sorteo</button>`:`<button class="btn" data-rdraw="vice" ${vicePool.length?'':'disabled'}>🎲 Sortear vicelíder</button>`}</div>
+      <div class="vsplit">
+        <div>
+          <div class="small" style="margin:8px 0"><b>${vicePool.length}</b> candidato(s) en el sorteo.</div>
+          <div id="rollVice" class="roll">${viceDone?`🏆 ${dot(member(cur.vice))}${esc(rName(cur.vice))}`:''}</div>
+          <div class="row">${viceDone?`<button class="btn sec small" data-rredo="vice">↺ Rehacer este sorteo</button>`:`<button class="btn" data-rdraw="vice" ${vicePool.length?'':'disabled'}>🎲 Sortear vicelíder</button>`}</div>
+          ${vicePool.length?'':'<div class="small" style="color:var(--warn);margin-top:8px">Nadie cumple los requisitos. Revisa los datos o quita alguna casilla.</div>'}
+        </div>
+        <div>
+          <div class="small" style="margin:8px 0"><b>🏆 Top de candidatos</b> <span class="muted">(por diamantes en Brumarina)</span></div>
+          ${vicePool.length?`<table class="vtop"><tr><th>#</th><th>Jugador</th><th class="c">💎</th><th class="c">vs prom.</th></tr>
+            ${[...vicePool].sort((a,b)=>b.b-a.b).map((x,i)=>`<tr class="${viceDone&&cur.vice===x.m.id?'win':''}"><td class="pos">${i+1}</td><td>${dot(x.m)}<span class="pl" data-player="${x.m.id}">${esc(x.m.name)}</span>${viceDone&&cur.vice===x.m.id?' 🏆':''}</td><td class="c"><b>${x.b}</b></td><td class="c small" style="color:var(--ok)">+${nf(Math.round((x.b-st.bAvg)*10)/10)}</td></tr>`).join('')}</table>`:'<div class="small muted">—</div>'}
+        </div>
+      </div>
     </div>
 
     <div class="card" style="border-color:${gDone?'var(--ok)':viceDone?'var(--accent)':'var(--line)'};${viceDone?'':'opacity:.6'}">
