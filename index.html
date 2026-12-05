@@ -95,11 +95,13 @@ input.doubt{border:2px solid #ff9f43;background:rgba(255,159,67,.15)}
 .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:8px}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:middle}
 nav button{display:inline-flex;align-items:center;gap:6px}
+nav button .ns{display:none}
 @media (max-width:700px){
   nav{position:fixed;top:auto;bottom:0;left:0;right:0;max-width:none;justify-content:space-around;gap:2px;
       padding:6px 4px calc(6px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:rgba(7,20,43,.97)}
   nav button{flex:1;flex-direction:column;gap:1px;border:0;background:none;padding:5px 1px;font-size:10px;border-radius:10px;min-width:0}
   nav button .ni{font-size:19px} nav button.on{background:var(--panel2);color:#fff;border:0}
+  nav button .nt,nav button .ns{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
   main{padding-bottom:96px} .toast{bottom:84px}
 }
 /* Resumen */
@@ -149,6 +151,8 @@ nav button{display:inline-flex;align-items:center;gap:6px}
 .chest-mk b{display:block;margin-top:22px}
 .chest-mk.ok span{filter:none;opacity:1} .chest-mk.ok b{color:#ffd166}
 @media (max-width:560px){ .chest{margin:30px 14px 46px} .chest-mk{font-size:10px} .chest-mk.alt b{margin-top:38px} }
+.roll{font-size:22px;font-weight:700;font-family:var(--serif);min-height:34px;margin:12px 0;color:#ffd166}
+.roll div{font-size:18px;margin:4px 0}
 /* Ficha de jugador */
 .modal{position:fixed;inset:0;background:rgba(2,8,20,.7);display:none;align-items:flex-end;justify-content:center;z-index:30;backdrop-filter:blur(3px)}
 .modal.on{display:flex}
@@ -156,6 +160,7 @@ nav button{display:inline-flex;align-items:center;gap:6px}
 @media (min-width:701px){ .modal{align-items:center} .sheet{border-radius:18px} }
 .sheet h2{margin:0 0 4px}
 .prow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid rgba(36,73,143,.6)}
+@media (max-width:480px){ nav button .nt{display:none} nav button .ns{display:block} nav button .ns:empty{display:none} }
 @media (max-width:560px){ th,td{padding:6px 3px} .cell{min-width:38px;font-size:12px} h1{font-size:22px} }
 </style>
 </head>
@@ -165,13 +170,14 @@ nav button{display:inline-flex;align-items:center;gap:6px}
   <div class="sub">Survivor.io · Mina lunar · Exploración de clan · Refugio de Brumarina · <span style="color:var(--accent2)">v2</span></div>
 </header>
 <nav id="nav">
-  <button data-s="inicio" class="on"><span class="ni">🏠</span><span class="nt">Resumen</span></button>
-  <button data-s="subir"><span class="ni">📤</span><span class="nt">Subir</span></button>
-  <button data-s="mina"><span class="ni">🌙</span><span class="nt">Mina</span></button>
-  <button data-s="explo"><span class="ni">🗺️</span><span class="nt">Exploración</span></button>
-  <button data-s="bruma"><span class="ni">💎</span><span class="nt">Brumarina</span></button>
-  <button data-s="ranking"><span class="ni">🏆</span><span class="nt">Ranking</span></button>
-  <button data-s="miembros"><span class="ni">👥</span><span class="nt">Miembros</span></button>
+  <button data-s="inicio" class="on"><span class="ni">🏠</span><span class="nt">Resumen</span><span class="ns">Inicio</span></button>
+  <button data-s="subir"><span class="ni">📤</span><span class="nt">Subir</span><span class="ns">Subir</span></button>
+  <button data-s="mina"><span class="ni">🌙</span><span class="nt">Mina</span><span class="ns">Mina</span></button>
+  <button data-s="explo"><span class="ni">🗺️</span><span class="nt">Exploración</span><span class="ns">Explora</span></button>
+  <button data-s="bruma"><span class="ni">💎</span><span class="nt">Brumarina</span><span class="ns">Bruma</span></button>
+  <button data-s="ranking"><span class="ni">🏆</span><span class="nt">Ranking</span><span class="ns">Ranking</span></button>
+  <button data-s="sorteo"><span class="ni">🎲</span><span class="nt">Sorteo</span><span class="ns">Sorteo</span></button>
+  <button data-s="miembros"><span class="ni">👥</span><span class="nt">Miembros</span><span class="ns">Clan</span></button>
 </nav>
 <main>
 
@@ -260,6 +266,9 @@ nav button{display:inline-flex;align-items:center;gap:6px}
   </div>
   <div id="rankCard"></div>
 </section>
+
+<!-- SORTEO -->
+<section id="s-sorteo"></section>
 
 <!-- MIEMBROS -->
 <section id="s-miembros">
@@ -2004,6 +2013,145 @@ function renderHome(){
     </div>`;
 }
 
+// ====== 🎲 Sorteo semanal: vicelíder y miembros de gloria ======
+// Orden: 1) Vicelíder (1 lugar: quien cumple TODO al 100% y está arriba del promedio en Brumarina)
+//        2) Miembros de gloria (4 lugares: activos en Brumarina), sin los fijos ni el vice ganador.
+function rcfg(){ state.raffle=state.raffle||{}; const r=state.raffle;
+  const byName=n=>(state.roster.find(m=>coreName(m.name)===coreName(n))||{}).id;
+  if(!r.viceFixed) r.viceFixed=[byName('ϟϟKroNos')].filter(Boolean);
+  if(!r.gloriaFixed) r.gloriaFixed=[byName('Puff_M_23'),byName('M')].filter(Boolean);
+  if(!r.opts) r.opts={viceAvg:true,gMina:false,gExplo:false,gBrumaAvg:false,weighted:false};
+  if(r.opts.vMina==null){ r.opts.vMina=false; r.opts.vExplo=false; }
+  if(!r.history) r.history=[];
+  return r; }
+function randInt(n){ const a=new Uint32Array(1); crypto.getRandomValues(a); return a[0]%n; } // aleatorio seguro
+function weightedPick(pool){ const tot=pool.reduce((t,x)=>t+x.t,0); let k=randInt(tot); for(const x of pool){ if(k<x.t) return x; k-=x.t; } return pool[pool.length-1]; }
+// Situación de cada miembro para el sorteo (semana de Mina elegida + temporadas actuales)
+function raffleStatus(){
+  const wk=ui.minaWeek, md=minaWeek(wk), phs=MINA_PHASES.filter(p=>md[p.id].evaluated);
+  const sE=scoresFor('explo',viewSeason('explo'),null), sB=scoresFor('bruma',viewSeason('bruma'),null);
+  const hasE=Object.keys(sE).length>0, hasB=Object.keys(sB).length>0;
+  const bVals=state.roster.map(m=>(sB[m.id]||{}).score||0).filter(v=>v>0);
+  const bAvg=bVals.length?bVals.reduce((a,b)=>a+b,0)/bVals.length:0;
+  const list=state.roster.map(m=>{
+    const mina=phs.length?phs.every(p=>((md[p.id].scores[m.id]||{}).score||0)>0):null;
+    const e=(sE[m.id]||{}).score||0, b=(sB[m.id]||{}).score||0;
+    const explo=hasE?e>=metaOf('explo'):null, bruma=hasB?b>=metaOf('bruma'):null;
+    const all=[mina,explo,bruma].filter(x=>x!==null); 
+    return {m,mina,explo,bruma,e,b,bActive:b>0,bAbove:b>bAvg&&b>0,all100:all.length>0&&all.every(Boolean)};
+  });
+  return {wk,phs,hasE,hasB,bAvg,list};
+}
+function vicePoolOf(st,fixed,o){ return st.list.filter(x=>!fixed.has(x.m.id)&&x.bruma===true&&(!o.viceAvg||x.bAbove)&&(!o.vMina||x.mina!==false)&&(!o.vExplo||x.explo!==false)); }
+function rName(id){ return (member(id)||{}).name||'—'; }
+function renderRaffle(){
+  const sec=document.getElementById('s-sorteo'), r=rcfg(), st=raffleStatus(), cur=r.current||{};
+  const fixed=new Set([...r.viceFixed,...r.gloriaFixed]);
+  const opts=r.opts;
+  // Paso 1: candidatos a vicelíder
+  const vicePool=vicePoolOf(st,fixed,opts);
+  // Paso 2: candidatos a gloria (activos en Brumarina), sin fijos ni el vice ganador
+  const taken=new Set([...fixed, ...(cur.vice?[cur.vice]:[])]);
+  let gPool=st.list.filter(x=>!taken.has(x.m.id)&&x.bActive&&(!opts.gMina||x.mina!==false)&&(!opts.gExplo||x.explo!==false)&&(!opts.gBrumaAvg||x.bAbove))
+    .map(x=>({...x,t:opts.weighted?1+(x.bAbove?1:0)+(x.mina?1:0)+(x.explo?1:0):1}));
+  const opt=(k,l)=>`<label class="row small" style="gap:6px"><input type="checkbox" data-ropt="${k}" ${opts[k]?'checked':''}> ${l}</label>`;
+  const sel=(k,i)=>`<select data-rfix="${k}" data-i="${i}" style="max-width:190px"><option value="">— nadie —</option>${sortedRoster().map(m=>`<option value="${m.id}" ${r[k][i]===m.id?'selected':''}>${esc(m.name)}</option>`).join('')}</select>`;
+  const chip=(x,extra='')=>`<span class="tag" style="font-size:12px">${dot(x.m)}${esc(x.m.name)}${extra}</span>`;
+  const viceDone=!!cur.vice, gDone=(cur.gloria||[]).length>0;
+  sec.innerHTML=`
+    <h2>🎲 Sorteo semanal</h2>
+    <div class="small muted">Datos usados: Mina de la semana del <b>${fmtDate(st.wk)}</b> (cámbiala en la pestaña Mina) · Exploración y Brumarina de la temporada actual · Promedio en Brumarina: <b>${st.hasB?nf(Math.round(st.bAvg*10)/10):'—'}</b> diamantes.</div>
+    <div class="card">
+      <h3 style="margin-top:0">📌 Fijos (no entran a ningún sorteo)</h3>
+      <div class="row"><span class="small muted">Vicelíder fijo:</span>${sel('viceFixed',0)}</div>
+      <div class="row" style="margin-top:6px"><span class="small muted">Gloria fijos:</span>${sel('gloriaFixed',0)}${sel('gloriaFixed',1)}</div>
+    </div>
+
+    <div class="card" style="border-color:${viceDone?'var(--ok)':'var(--accent)'}">
+      <div class="row"><h3 class="grow" style="margin:0">1️⃣ Vicelíder <span class="muted small">(1 lugar · se sortea primero para que nadie gane doble)</span></h3></div>
+      <div class="small muted" style="margin:6px 0">Base: <b>Brumarina</b> · cumplir su cuota (${metaOf('bruma')} 💎).</div>
+      <div class="row" style="gap:14px">${opt('viceAvg','Arriba del promedio en Brumarina')}${opt('vMina','También Mina al 100%')}${opt('vExplo','También cuota de Exploración')}</div>
+      <div class="small" style="margin:8px 0"><b>${vicePool.length}</b> candidato(s):</div>
+      <div class="row" style="gap:6px">${vicePool.map(x=>chip(x,` <span class="muted">${x.b}💎</span>`)).join('')||'<span class="small" style="color:var(--warn)">Nadie cumple todos los requisitos. Revisa los datos o quita el requisito del promedio.</span>'}</div>
+      <div id="rollVice" class="roll">${viceDone?`🏆 ${dot(member(cur.vice))}${esc(rName(cur.vice))}`:''}</div>
+      <div class="row">${viceDone?`<button class="btn sec small" data-rredo="vice">↺ Rehacer este sorteo</button>`:`<button class="btn" data-rdraw="vice" ${vicePool.length?'':'disabled'}>🎲 Sortear vicelíder</button>`}</div>
+    </div>
+
+    <div class="card" style="border-color:${gDone?'var(--ok)':viceDone?'var(--accent)':'var(--line)'};${viceDone?'':'opacity:.6'}">
+      <div class="row"><h3 class="grow" style="margin:0">2️⃣ Miembros de gloria <span class="muted small">(4 lugares)</span></h3></div>
+      <div class="small muted" style="margin:6px 0">Base: <b>Brumarina</b> · entran todos los activos (más de 0 💎), menos los fijos y el vicelíder ganador.${viceDone?'':' <b>Primero sortea al vicelíder.</b>'}</div>
+      <div class="row" style="gap:14px">
+        ${opt('gBrumaAvg','Solo arriba del promedio en Brumarina')}${opt('gMina','También Mina al 100%')}${opt('gExplo','También cuota de Exploración')}
+      </div>
+      ${opt('weighted','🎟️ Valorar la actividad: +1 boleto por Brumarina arriba del promedio, Mina al 100% y cuota de Exploración')}
+      <div class="small" style="margin:8px 0"><b>${gPool.length}</b> participante(s)${opts.weighted?` · ${gPool.reduce((t,x)=>t+x.t,0)} boletos`:''}:</div>
+      <div class="row" style="gap:6px">${gPool.map(x=>chip(x,opts.weighted?` <b style="color:var(--accent2)">×${x.t}</b>`:'')).join('')||'<span class="small muted">—</span>'}</div>
+      <div id="rollGloria" class="roll">${gDone?cur.gloria.map((id,i)=>`<div>⭐ ${i+1}. ${dot(member(id))}${esc(rName(id))}</div>`).join(''):''}</div>
+      <div class="row">${gDone?`<button class="btn sec small" data-rredo="gloria">↺ Rehacer este sorteo</button>`:`<button class="btn" data-rdraw="gloria" ${viceDone&&gPool.length?'':'disabled'}>🎲 Sortear 4 miembros de gloria</button>`}</div>
+      ${viceDone&&gPool.length&&gPool.length<4?`<div class="small" style="color:var(--warn);margin-top:6px">Solo hay ${gPool.length} participante(s): ganarán todos.</div>`:''}
+    </div>
+
+    ${viceDone&&gDone?`<div class="card" style="border-color:#ffd166">
+      <h3 style="margin-top:0">🏅 Resultado de la semana</h3>
+      <div class="hero">
+        <div class="evc"><h3 style="font-size:16px">👑 Vicelíderes</h3>${r.viceFixed.map(id=>`<div>${dot(member(id))}${esc(rName(id))} <span class="muted small">(fijo)</span></div>`).join('')}<div>${dot(member(cur.vice))}<b>${esc(rName(cur.vice))}</b> <span class="small" style="color:#ffd166">(sorteo)</span></div></div>
+        <div class="evc"><h3 style="font-size:16px">⭐ Miembros de gloria</h3>${r.gloriaFixed.map(id=>`<div>${dot(member(id))}${esc(rName(id))} <span class="muted small">(fijo)</span></div>`).join('')}${cur.gloria.map(id=>`<div>${dot(member(id))}<b>${esc(rName(id))}</b> <span class="small" style="color:#ffd166">(sorteo)</span></div>`).join('')}</div>
+      </div>
+      <div class="row" style="margin-top:10px"><button class="btn" data-rcopy>📋 Copiar mensaje</button><button class="btn" data-rimg>⬇️ Descargar imagen</button><button class="btn sec" data-rsave>✅ Guardar y empezar uno nuevo</button></div>
+    </div>`:''}
+
+    <div class="card">
+      <h3 style="margin-top:0">📜 Historial</h3>
+      ${r.history.length?`<table><tr><th>Fecha</th><th>Vicelíder</th><th>Gloria (sorteo)</th></tr>${[...r.history].reverse().map(h=>`<tr><td class="small">${new Date(h.ts).toLocaleDateString('es-MX',{day:'numeric',month:'short',year:'numeric'})}</td><td>${esc(rName(h.vice))}</td><td class="small">${h.gloria.map(rName).map(esc).join(', ')}</td></tr>`).join('')}</table>
+        <div class="small muted" style="margin-top:6px">Veces ganadas: ${(()=>{ const c={}; r.history.forEach(h=>[h.vice,...h.gloria].forEach(id=>c[id]=(c[id]||0)+1)); return Object.entries(c).sort((a,b)=>b[1]-a[1]).map(([id,n])=>`${esc(rName(id))} ×${n}`).join(' · '); })()}</div>`
+        :'<div class="small muted">Aún no hay sorteos guardados.</div>'}
+    </div>`;
+}
+function rollAnimation(boxId,names,finalHtml,done){
+  const box=document.getElementById(boxId); if(!box){ done(); return; }
+  let i=0; const t0=Date.now(), dur=1800;
+  const tick=()=>{ const el=Date.now()-t0; if(el>=dur){ box.innerHTML=finalHtml; done(); return; }
+    box.innerHTML=`🎲 ${esc(names[randInt(names.length)])}`; i++; setTimeout(tick,60+el/18); };
+  tick();
+}
+function raffleText(){ const r=rcfg(), c=r.current;
+  return `🎲 *Sorteo semanal SSTeam*\n\n👑 *Vicelíderes*\n${r.viceFixed.map(id=>'• '+rName(id)+' (fijo)').join('\n')}\n• ${rName(c.vice)} 🎉\n\n⭐ *Miembros de gloria*\n${r.gloriaFixed.map(id=>'• '+rName(id)+' (fijo)').join('\n')}\n${c.gloria.map(id=>'• '+rName(id)+' 🎉').join('\n')}\n\n¡Felicidades! Reclamen su premio 🎁`; }
+function raffleImage(){ const r=rcfg(), c=r.current;
+  const rows=[...r.viceFixed.map(id=>['👑 Vicelíder',id,'fijo']),['👑 Vicelíder',c.vice,'sorteo'],...r.gloriaFixed.map(id=>['⭐ Gloria',id,'fijo']),...c.gloria.map(id=>['⭐ Gloria',id,'sorteo'])];
+  return drawSheet({title:'Sorteo semanal',sub:`Vicelíder y miembros de gloria · semana del ${fmtDate(ui.minaWeek)}`,
+    chips:[['🎉 ¡Felicidades a los ganadores!','#ffd166']],
+    cols:[{h:'#',w:50},{h:'CARGO',w:240},{h:'JUGADOR'},{h:'',w:180,al:'c'}],
+    rows:rows.map((x,i)=>[{t:'pos',v:i+1},{t:'text',v:x[0],c:'#cfe0ff'},{t:'name',v:rName(x[1]),m:member(x[1])},{t:'pill',v:x[2]==='fijo'?'fijo':'🎲 sorteo',c:x[2]==='fijo'?'#7cc4ff':'#ffd166'}]),
+    legend:[['#7cc4ff','lugar fijo'],['#ffd166','ganado en el sorteo']],
+    note:'Base Brumarina. Vicelíder: cumple su cuota y arriba del promedio. Gloria: activos en Brumarina. Sorteo aleatorio, uno a la vez.'}); }
+document.addEventListener('change',e=>{
+  if(e.target.matches('[data-ropt]')){ rcfg().opts[e.target.dataset.ropt]=e.target.checked; save(); renderRaffle(); }
+  if(e.target.matches('[data-rfix]')){ const r=rcfg(), k=e.target.dataset.rfix, i=+e.target.dataset.i; r[k][i]=e.target.value||undefined; r[k]=r[k].filter(Boolean); save(); renderRaffle(); }
+});
+document.addEventListener('click',e=>{
+  const d=e.target.closest('[data-rdraw]');
+  if(d){ const r=rcfg(), st=raffleStatus(), fixed=new Set([...r.viceFixed,...r.gloriaFixed]), o=r.opts; r.current=r.current||{};
+    d.disabled=true;
+    if(d.dataset.rdraw==='vice'){
+      const pool=vicePoolOf(st,fixed,o); if(!pool.length) return;
+      const w=pool[randInt(pool.length)];
+      rollAnimation('rollVice',pool.map(x=>x.m.name),`🏆 ${dot(w.m)}${esc(w.m.name)}`,()=>{ r.current.vice=w.m.id; r.current.ts=Date.now(); r.current.vicePool=pool.map(x=>x.m.id); save(); renderRaffle(); toast('🎉 '+w.m.name); });
+    } else {
+      const taken=new Set([...fixed,r.current.vice]);
+      let pool=st.list.filter(x=>!taken.has(x.m.id)&&x.bActive&&(!o.gMina||x.mina!==false)&&(!o.gExplo||x.explo!==false)&&(!o.gBrumaAvg||x.bAbove)).map(x=>({...x,t:o.weighted?1+(x.bAbove?1:0)+(x.mina?1:0)+(x.explo?1:0):1}));
+      const wins=[]; const poolNames=pool.map(x=>x.m.name);
+      while(wins.length<4&&pool.length){ const w=weightedPick(pool); wins.push(w.m.id); pool=pool.filter(x=>x.m.id!==w.m.id); }
+      rollAnimation('rollGloria',poolNames,wins.map((id,i)=>`<div>⭐ ${i+1}. ${dot(member(id))}${esc(rName(id))}</div>`).join(''),()=>{ r.current.gloria=wins; save(); renderRaffle(); toast('🎉 ¡Listo el sorteo de gloria!'); });
+    }
+  }
+  const rd=e.target.closest('[data-rredo]');
+  if(rd){ const r=rcfg(); if(!confirm(rd.dataset.rredo==='vice'?'¿Rehacer el sorteo de vicelíder? También se borra el de gloria.':'¿Rehacer el sorteo de miembros de gloria?')) return;
+    if(rd.dataset.rredo==='vice') r.current={}; else if(r.current) r.current.gloria=[]; save(); renderRaffle(); }
+  if(e.target.closest('[data-rcopy]')) copy(raffleText());
+  if(e.target.closest('[data-rimg]')) saveCanvas(raffleImage(),'sorteo');
+  if(e.target.closest('[data-rsave]')){ const r=rcfg(); r.history.push({...r.current}); r.current={}; save(); renderRaffle(); toast('Sorteo guardado en el historial ✅'); }
+});
+
 // Solo se dibuja la pestaña que se está viendo (más rápido con muchas capturas)
 function renderCurrent(){
   const s=ui.section;
@@ -2012,6 +2160,7 @@ function renderCurrent(){
   else if(s==='explo'||s==='bruma') renderSeason(s);
   else if(s==='ranking') renderRanking();
   else if(s==='miembros') renderMembers();
+  else if(s==='sorteo') renderRaffle();
 }
 function renderAll(){ renderPeriodInfo(); renderCurrent(); }
 function go(sec){
