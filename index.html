@@ -2606,11 +2606,21 @@ function renderRaffle(){
         ${opt('gBrumaAvg','Solo arriba del promedio en Brumarina')}${opt('gMina','También Mina al 100%')}${opt('gExplo','También cuota de Exploración')}
       </div>
       ${opt('weighted','🎟️ Valorar la actividad: +1 boleto por Brumarina arriba del promedio, Mina al 100% y cuota de Exploración')}
-      <div class="row" style="margin:8px 0"><span class="small grow"><b>${gPool.length}</b> participante(s)${opts.weighted?` · ${gPool.reduce((t,x)=>t+x.t,0)} boletos`:''}:</span>${gPool.length?'<button class="btn small" data-rtopimg="gloria">⬇️ Imagen del top</button>':''}</div>
-      <div class="row" style="gap:6px">${gPool.map(x=>chip(x,opts.weighted?` <b style="color:var(--accent2)">×${x.t}</b>`:'')).join('')||'<span class="small muted">—</span>'}</div>
-      <div id="rollGloria" class="roll">${gDone?cur.gloria.map((id,i)=>`<div class="row" style="justify-content:center;gap:8px">⭐ ${i+1}. ${dot(member(id))}${esc(rName(id))}${(r.excluded||[]).includes(id)?' <span class="small" style="color:var(--bad)">(no participa)</span>':''} <button class="btn sec small" data-rone="${i}" title="Cancelar este lugar y sortearlo otra vez (los demás ganadores se quedan)" style="padding:2px 8px">🔁 Volver a sortear este lugar</button></div>`).join(''):''}</div>
-      <div class="row">${gDone?`<button class="btn sec small" data-rredo="gloria">↺ Rehacer este sorteo</button>`:`<button class="btn" data-rdraw="gloria" ${gPool.length?'':'disabled'}>🎲 Sortear 4 miembros de gloria</button>`}</div>
-      ${gPool.length&&gPool.length<4?`<div class="small" style="color:var(--warn);margin-top:6px">Solo hay ${gPool.length} participante(s): ganarán todos.</div>`:''}
+      <div class="vsplit">
+        <div>
+          <div class="small" style="margin:8px 0"><b>${gPool.length}</b> participante(s)${opts.weighted?` · ${gPool.reduce((t,x)=>t+x.t,0)} boletos`:''}.</div>
+          <div id="rollGloria" class="roll">${gDone?cur.gloria.map((id,i)=>`<div class="row" style="justify-content:center;gap:8px">⭐ ${i+1}. ${dot(member(id))}${esc(rName(id))}${(r.excluded||[]).includes(id)?' <span class="small" style="color:var(--bad)">(no participa)</span>':''} <button class="btn sec small" data-rone="${i}" title="Cancelar este lugar y sortearlo otra vez (los demás ganadores se quedan)" style="padding:2px 8px">🔁 Resortear</button></div>`).join(''):''}</div>
+          <div class="row">${gDone?`<button class="btn sec small" data-rredo="gloria">↺ Rehacer este sorteo</button>`:`<button class="btn" data-rdraw="gloria" ${gPool.length?'':'disabled'}>🎲 Sortear 4 miembros de gloria</button>`}</div>
+          ${gPool.length&&gPool.length<4?`<div class="small" style="color:var(--warn);margin-top:6px">Solo hay ${gPool.length} participante(s): ganarán todos.</div>`:''}
+          ${gPool.length?'':'<div class="small" style="color:var(--warn);margin-top:8px">Nadie cumple los requisitos. Revisa los datos o quita alguna casilla.</div>'}
+        </div>
+        <div>
+          <div class="row" style="margin:8px 0"><span class="small grow"><b>🏆 Top de participantes</b> <span class="muted">(por diamantes en Brumarina)</span></span>${gPool.length?'<button class="btn small" data-rtopimg="gloria">⬇️ Imagen del top</button>':''}</div>
+          ${gPool.length?`<table class="vtop"><tr><th>#</th><th>Jugador</th><th class="c">💎</th><th class="c">vs prom.</th>${opts.weighted?'<th class="c">🎟️</th>':''}</tr>
+            ${[...gPool].sort((a,b)=>b.b-a.b).map((x,i)=>{ const win=gDone&&cur.gloria.includes(x.m.id), d=Math.round((x.b-st.bAvg)*10)/10;
+              return `<tr class="${win?'win':''}"><td class="pos">${i+1}</td><td>${dot(x.m)}<span class="pl" data-player="${x.m.id}">${esc(x.m.name)}</span>${win?' ⭐':''}</td><td class="c"><b>${x.b}</b></td><td class="c small" style="color:${d>=0?'var(--ok)':'var(--warn)'}">${d>=0?'+':''}${nf(d)}</td>${opts.weighted?`<td class="c"><b style="color:var(--accent2)">×${x.t}</b></td>`:''}</tr>`; }).join('')}</table>`:'<div class="small muted">—</div>'}
+        </div>
+      </div>
     </div>
 
     ${viceDone&&gDone?`<div class="card" style="border-color:#ffd166">
