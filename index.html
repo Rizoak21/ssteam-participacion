@@ -632,6 +632,19 @@ function analyze(canvas){
   }
   const vmax=Math.max(...votes); if(vmax>=Math.max(6,bh*0.25)) tab=votes.indexOf(vmax);
   const light=lum(...card)>160;
+  // Tu propia fila sale resaltada en color durazno (en la lista y fija abajo): también se lee
+  if(light){
+    const med=bands.map(b=>b.y1-b.y0).sort((a,b)=>a-b)[Math.floor(bands.length/2)];
+    const peach=p=>p[0]>=240&&Math.abs(p[1]-223)<=14&&Math.abs(p[2]-191)<=16;
+    let hb=[],hc=null;
+    for(let y=0;y<H;y++){ let c=0; for(let x=Math.round(X0);x<=X1;x+=2) if(peach(px(x,y))) c++;
+      if(c*2>(X1-X0)*0.25){ if(hc&&y<=hc.y1+3) hc.y1=y; else { hc={y0:y,y1:y,x0:X0,x1:X1,hl:true}; hb.push(hc); } } }
+    hb=hb.filter(b=>(b.y1-b.y0)>=med*0.8&&(b.y1-b.y0)<=med*1.5&&!bands.some(n=>b.y0<n.y1&&b.y1>n.y0));
+    const lastY=bands[bands.length-1].y1;
+    hb.forEach(b=>{ if(b.y0>lastY) b.pinned=true; });
+    hb=hb.filter(b=>!b.pinned); // la barra fija de abajo repite tu fila: se ignora (tu fila se lee cuando sale en la lista)
+    bands=[...bands,...hb].sort((a,b)=>a.y0-b.y0);
+  }
   return {card,bands,X0,X1,light,tab};
 }
 function detectEvent(a){
@@ -643,7 +656,20 @@ function detectEvent(a){
   return bd<=30?best:null;
 }
 // Recorte binarizado (texto negro sobre blanco) para el OCR
-function crop(src,x0,y0,x1,y1,mode,targetH=90){
+// Quita manchas que no son dígitos: el marco de la etiqueta (muy ancho o muy alto) y puntitos sueltos
+function removeFrames(d,W,H){
+  const seen=new Uint8Array(W*H), st=[];
+  for(let s0=0;s0<W*H;s0++){
+    if(seen[s0]||d[s0*4]!==0) continue;
+    let x0=W,x1=0,y0=H,y1=0,n=0; const pix=[]; st.push(s0); seen[s0]=1;
+    while(st.length){ const q=st.pop(), x=q%W, y=(q/W)|0; pix.push(q); n++;
+      if(x<x0)x0=x; if(x>x1)x1=x; if(y<y0)y0=y; if(y>y1)y1=y;
+      for(const nb of [q-1,q+1,q-W,q+W]){ if(nb<0||nb>=W*H||seen[nb]||d[nb*4]!==0) continue; if((nb===q-1&&x===0)||(nb===q+1&&x===W-1)) continue; seen[nb]=1; st.push(nb); } }
+    const bw=x1-x0+1, bh=y1-y0+1;
+    if(bw>W*0.55||bh>H*0.8||n<H*0.6) for(const q of pix){ d[q*4]=d[q*4+1]=d[q*4+2]=255; }
+  }
+}
+function crop(src,x0,y0,x1,y1,mode,targetH=90,deframe=false){
   const h=y1-y0, w=x1-x0, s=targetH/h, pad=16;
   const c=document.createElement('canvas'); c.width=Math.round(w*s)+pad*2; c.height=Math.round(h*s)+pad*2;
   const g=c.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,c.width,c.height);
@@ -658,6 +684,7 @@ function crop(src,x0,y0,x1,y1,mode,targetH=90){
     else if(mode==='both') on=(mn>244&&sp<40)||lum(r,gg,b)<110;
     const v=on?0:255; d[i]=d[i+1]=d[i+2]=v;
   }
+  if(deframe) removeFrames(d,c.width,c.height);
   g.putImageData(im,0,0); return c;
 }
 class OcrBlocked extends Error{}
@@ -693,7 +720,7 @@ async function ocrRows(canvas,a){
     const [n,s]=await Promise.all([
       names.recognize(crop(canvas,a.X0,b.y0,Math.round(split),b.y1,nameMode)),
       nums.recognize(a.light
-        ? crop(canvas,Math.round(numX),Math.round(b.y0+(b.y1-b.y0)*0.15),a.X1,Math.round(b.y1-(b.y1-b.y0)*0.15),numMode,84)
+        ? crop(canvas,Math.round(numX),Math.round(b.y0+(b.y1-b.y0)*0.15),a.X1,Math.round(b.y1-(b.y1-b.y0)*0.15),numMode,84,true)
         : crop(canvas,Math.round(numX),b.y0,a.X1,b.y1,numMode)),
     ]);
     const texts=[n.data.text.trim()];
@@ -704,9 +731,31 @@ async function ocrRows(canvas,a){
       const rt=r.data.text.trim(); texts.push(rt); rowScore=parseRowScore(rt);
       m=bestMatches(texts,state.roster);
     }
-    rows.push({text:texts.filter(Boolean).join(' / '), cand:m.slice(0,3), score:chooseScore(cropScore,rowScore), img:rowPic(canvas,a.X0,b.y0,a.X1,b.y1)});
+    rows.push({text:texts.filter(Boolean).join(' / '), cand:m.slice(0,3), score:chooseScore(cropScore,rowScore), img:rowPic(canvas,a.X0,b.y0,a.X1,b.y1), pinned:!!b.pinned, _b:b});
   }
+  await recheckNumbers(canvas,a,rows,nums);
   return fillByOrder(assign(rows));
+}
+// Segunda lectura de números dudosos: si rompe el orden de mayor a menor (o en Brumarina sale 0 / vacío),
+// se lee otra vez con otros ajustes y se queda el valor que cuadra con sus vecinos.
+async function recheckNumbers(canvas,a,rows,nums){
+  const list=rows.filter(r=>!r.pinned), numX=a.X0+(a.X1-a.X0)*(a.light?0.78:0.74);
+  const known=(i,dir)=>{ for(let j=i+dir;j>=0&&j<list.length;j+=dir) if(list[j].score!=null) return list[j].score; return null; };
+  const doubtful=[]; list.forEach((r,i)=>{ const p=known(i,-1), n=known(i,1);
+    if(r.score==null || (p!=null&&r.score>p) || (n!=null&&r.score<n) || (a.light&&r.score===0)) doubtful.push(r); });
+  rows.filter(r=>r.pinned&&(r.score==null||(a.light&&r.score===0))).forEach(r=>doubtful.push(r));
+  if(!doubtful.length) return;
+  const tries=a.light?[['white2',120,'7'],['white',84,'8'],['white',120,'7'],['white2',60,'8']]:[['white',120,'7'],['white',60,'8'],['white2',84,'7']];
+  for(const r of doubtful){
+    const i=list.indexOf(r), p=r.pinned?null:known(i,-1), n=r.pinned?null:known(i,1), b=r._b, h=b.y1-b.y0;
+    const fits=v=>(p==null||v<=p)&&(n==null||v>=n)&&!(a.light&&v===0);
+    for(const [mode,th,psm] of tries){
+      await nums.setParameters({tessedit_pageseg_mode:psm});
+      const t=await nums.recognize(crop(canvas,Math.round(numX),Math.round(b.y0+h*0.12),a.X1,Math.round(b.y1-h*0.12),mode,th,true));
+      const v=parseDigits(t.data.text); if(v!=null&&fits(+v)){ r.score=+v; r.rechecked=true; break; }
+    }
+  }
+  await nums.setParameters({tessedit_pageseg_mode:a.light?'8':'7'});
 }
 // asignación sin repetir miembro dentro de la misma captura
 function assign(rows){
@@ -714,12 +763,12 @@ function assign(rows){
   pairs.sort((x,y)=>y.sim-x.sim);
   const usedR=new Set(), usedM=new Set();
   for(const p of pairs){ if(p.sim<MATCH_MIN||usedR.has(p.i)||usedM.has(p.id)) continue; rows[p.i].memberId=p.id; usedR.add(p.i); usedM.add(p.id); }
-  return rows.map(r=>({text:r.text, memberId:r.memberId||null, score:r.score, img:r.img}));
+  return rows.map(r=>({text:r.text, memberId:r.memberId||null, score:r.score, img:r.img, ...(r.pinned?{pinned:true}:{})}));
 }
 
 // Las listas del juego (y la tabla) van de mayor a menor: se usa para detectar lecturas dudosas
 function orderCheck(rows){
-  const vals=rows.map(r=>r.score), doubt=rows.map(()=>false);
+  const vals=rows.map(r=>r.pinned?null:r.score), doubt=rows.map(()=>false);
   const prevOf=i=>{ for(let j=i-1;j>=0;j--) if(vals[j]!=null) return vals[j]; return null; };
   const nextOf=i=>{ for(let j=i+1;j<vals.length;j++) if(vals[j]!=null) return vals[j]; return null; };
   vals.forEach((v,i)=>{ if(v==null) return; const p=prevOf(i), n=nextOf(i); if((p!=null&&v>p)||(n!=null&&v<n)) doubt[i]=true; });
@@ -727,7 +776,7 @@ function orderCheck(rows){
 }
 function fillByOrder(rows){
   rows.forEach((r,i)=>{
-    if(r.score!=null) return;
+    if(r.score!=null||r.pinned) return;
     let p=null,n=null;
     for(let j=i-1;j>=0;j--) if(rows[j].score!=null){p=rows[j].score;break;}
     for(let j=i+1;j<rows.length;j++) if(rows[j].score!=null){n=rows[j].score;break;}
