@@ -2624,8 +2624,9 @@ function renderRaffle(){
 
     <div class="card">
       <h3 style="margin-top:0">📜 Historial</h3>
-      ${r.history.length?`<table><tr><th>Fecha</th><th>Vicelíder</th><th>Gloria (sorteo)</th></tr>${[...r.history].reverse().map(h=>`<tr><td class="small">${new Date(h.ts).toLocaleDateString('es-MX',{day:'numeric',month:'short',year:'numeric'})}</td><td>${esc(rName(h.vice))}</td><td class="small">${h.gloria.map(rName).map(esc).join(', ')}</td></tr>`).join('')}</table>
-        <div class="small muted" style="margin-top:6px">Veces ganadas: ${(()=>{ const c={}; r.history.forEach(h=>[h.vice,...h.gloria].forEach(id=>c[id]=(c[id]||0)+1)); return Object.entries(c).sort((a,b)=>b[1]-a[1]).map(([id,n])=>`${esc(rName(id))} ×${n}`).join(' · '); })()}</div>`
+      ${r.history.length?`<table><tr><th>Fecha</th><th>Vicelíder</th><th>Gloria (sorteo)</th><th></th></tr>${r.history.map((h,hi)=>({h,hi})).reverse().map(({h,hi})=>`<tr><td class="small">${new Date(h.ts||Date.now()).toLocaleDateString('es-MX',{day:'numeric',month:'short',year:'numeric'})}</td><td>${esc(rName(h.vice))}</td><td class="small">${(h.gloria||[]).map(id=>esc(rName(id))+((r.excluded||[]).includes(id)?' <span style="color:var(--bad)">(no participa)</span>':'')).join(', ')}</td>
+        <td style="white-space:nowrap"><button class="btn sec small" data-hopen="${hi}" title="Regresarlo arriba para corregir un lugar y volver a guardarlo">✏️ Reabrir</button> <button class="btn danger small" data-hdel="${hi}" title="Borrar del historial">🗑️</button></td></tr>`).join('')}</table>
+        <div class="small muted" style="margin-top:6px">Veces ganadas: ${(()=>{ const c={}; r.history.forEach(h=>[h.vice,...(h.gloria||[])].filter(Boolean).forEach(id=>c[id]=(c[id]||0)+1)); return Object.entries(c).sort((a,b)=>b[1]-a[1]).map(([id,n])=>`${esc(rName(id))} ×${n}`).join(' · '); })()}</div>`
         :'<div class="small muted">Aún no hay sorteos guardados.</div>'}
     </div>`;
 }
@@ -2794,7 +2795,14 @@ document.addEventListener('click',e=>{
   if(e.target.closest('[data-rcopy]')) copy(raffleText());
   if(e.target.closest('[data-rimg]')) saveCanvas(raffleImage(),'sorteo');
   const ti=e.target.closest('[data-rtopimg]'); if(ti) saveCanvas(raffleTopImage(ti.dataset.rtopimg),ti.dataset.rtopimg==='vice'?'top-vicelider':'top-gloria');
-  if(e.target.closest('[data-rsave]')){ const r=rcfg(); r.history.push({...r.current}); r.current={}; save(); renderRaffle(); toast('Sorteo guardado en el historial ✅'); }
+  const ho=e.target.closest('[data-hopen]');
+  if(ho){ const r=rcfg(), hi=+ho.dataset.hopen, cur=r.current||{};
+    if((cur.vice||(cur.gloria||[]).length)&&!confirm('Ya hay un sorteo en curso arriba. ¿Reemplazarlo por el del historial?')) return;
+    r.current={...r.history[hi], gloria:[...(r.history[hi].gloria||[])]}; r.history.splice(hi,1); save(); renderRaffle();
+    toast('Sorteo reabierto: corrige el lugar con 🔁 y vuelve a guardarlo'); window.scrollTo({top:document.getElementById('rollGloria').offsetTop-160,behavior:'smooth'}); return; }
+  const hd=e.target.closest('[data-hdel]');
+  if(hd){ const r=rcfg(); if(confirm('¿Borrar este sorteo del historial?')){ r.history.splice(+hd.dataset.hdel,1); save(); renderRaffle(); } return; }
+  if(e.target.closest('[data-rsave]')){ const r=rcfg(); r.history.push({...r.current,ts:r.current.ts||Date.now()}); r.history.sort((x,y)=>(x.ts||0)-(y.ts||0)); r.current={}; save(); renderRaffle(); toast('Sorteo guardado en el historial ✅'); }
 });
 
 // Solo se dibuja la pestaña que se está viendo (más rápido con muchas capturas)
