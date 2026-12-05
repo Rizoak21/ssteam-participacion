@@ -156,6 +156,8 @@ nav button .ns{display:none}
 .vsplit{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
 .vtop td{padding:5px 6px} .vtop tr.win td{background:rgba(255,209,102,.12)}
 @media (max-width:700px){ .vsplit{grid-template-columns:1fr} }
+.radar-wrap iframe{width:100%;height:calc(100vh - 170px);min-height:560px;border:1px solid var(--line);border-radius:14px;background:#fff;display:block}
+@media (max-width:700px){ .radar-wrap iframe{height:calc(100vh - 210px)} }
 /* Ficha de jugador */
 .modal{position:fixed;inset:0;background:rgba(2,8,20,.7);display:none;align-items:flex-end;justify-content:center;z-index:30;backdrop-filter:blur(3px)}
 .modal.on{display:flex}
@@ -1156,8 +1158,35 @@ function goalCard(ev,totalPts,msLeft){
 }
 
 // ====== Render: Exploración / Brumarina (25 días) ======
+// Brumarina tiene dos vistas: el seguimiento y el Radar de Diamantes (la otra app, dentro de esta).
+// El Radar vive en un contenedor fijo para que no se recargue (ni pierda el tablero) al cambiar datos.
+const RADAR_URL='https://rizoak21.github.io/Radar-Diamantes-SSTeam/';
+function brumaShell(){
+  const sec=document.getElementById('s-bruma');
+  if(!sec.querySelector('#brumaMain')){
+    sec.innerHTML=`<div class="chips" id="brumaTabs" style="margin:12px 0 4px">
+        <button class="chip on" data-bview="seg">📊 Seguimiento</button>
+        <button class="chip" data-bview="radar">🎯 Radar de Diamantes</button></div>
+      <div id="brumaMain"></div>
+      <div id="brumaRadar" style="display:none">
+        <div class="row small" style="margin:6px 0"><span class="muted grow">El tablero se guarda en el Radar mientras no cierres la página.</span>
+          <a class="btn sec small" href="${RADAR_URL}" target="_blank" rel="noopener">↗ Abrir en pantalla completa</a></div>
+        <div class="radar-wrap"></div>
+      </div>`;
+    sec.querySelector('#brumaTabs').onclick=e=>{ const b=e.target.closest('[data-bview]'); if(!b) return; ui.brumaView=b.dataset.bview; showBrumaView(); };
+  }
+  return sec.querySelector('#brumaMain');
+}
+function showBrumaView(){
+  const sec=document.getElementById('s-bruma'), radar=ui.brumaView==='radar';
+  sec.querySelectorAll('[data-bview]').forEach(b=>b.classList.toggle('on',(b.dataset.bview==='radar')===radar));
+  sec.querySelector('#brumaMain').style.display=radar?'none':'';
+  sec.querySelector('#brumaRadar').style.display=radar?'':'none';
+  const wrap=sec.querySelector('.radar-wrap');
+  if(radar&&!wrap.querySelector('iframe')) wrap.innerHTML=`<iframe src="${RADAR_URL}" title="Radar de Diamantes" allow="clipboard-read; clipboard-write" loading="lazy"></iframe>`;
+}
 function renderSeason(ev){
-  const sec=document.getElementById('s-'+ev), E=EVENTS[ev], season=viewSeason(ev), meta=metaOf(ev);
+  const sec=ev==='bruma'?brumaShell():document.getElementById('s-'+ev), E=EVENTS[ev], season=viewSeason(ev), meta=metaOf(ev);
   const sc=scoresFor(ev,season,null), endD=seasonEnd(ev,season), msLeft=endD-new Date();
   const endVal=`${ymd(endD)}T${String(endD.getHours()).padStart(2,'0')}:${String(endD.getMinutes()).padStart(2,'0')}`;
   // Exploración y Brumarina: la clasificación va de mayor a menor; quien no sale es porque no ha participado
@@ -1218,6 +1247,7 @@ function renderSeason(ev){
       <div class="small muted" style="margin-top:6px">“Le falta” = ${GOALS[ev].unit} que le faltan para su cuota. Se toma el puntaje más alto visto en la temporada. Toca un puntaje para corregirlo o un nombre para ver su ficha.</div>
     </div>`;
   applySearch(sec);
+  if(ev==='bruma') showBrumaView();
   sec.onclick=e=>{
     if(e.target.closest('[data-player]')) return;
     const a=e.target.dataset.a, fl=e.target.dataset.f, cell=e.target.closest('.cell');
@@ -2081,6 +2111,7 @@ document.addEventListener('click',e=>{
   if(e.target.closest('[data-close-modal]')||e.target.id==='modal'){ document.getElementById('modal').classList.remove('on'); return; }
   const cp=e.target.closest('[data-copy-player]'); if(cp) copy(playerMessage(playerInfo(cp.dataset.copyPlayer)));
   const gt=e.target.closest('[data-go]'); if(gt) go(gt.dataset.go);
+  if(e.target.closest('[data-radar]')){ ui.brumaView='radar'; go('bruma'); }
   const cm=e.target.closest('[data-copy-msg]'); if(cm){ const k=cm.dataset.copyMsg; copy(k==='mina'?minaMessage(minaWeekOf(new Date()),minaPhaseAt(new Date())||ui.minaPhase):seasonMessage(k)); }
 },true);
 document.addEventListener('keydown',e=>{ if(e.key==='Escape') document.getElementById('modal').classList.remove('on'); });
@@ -2139,6 +2170,7 @@ function renderHome(){
     <div class="row" style="margin-top:12px">
       <button class="btn" data-go="subir">📤 Subir capturas</button>
       <button class="btn sec" data-go="ranking">🏆 Ver ranking</button>
+      <button class="btn sec" data-radar>🎯 Radar de Diamantes</button>
     </div>`;
 }
 
