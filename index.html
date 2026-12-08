@@ -86,6 +86,14 @@ tr.unm td{background:rgba(255,192,72,.08)}
 .batch.mini{padding:7px 10px;border-color:rgba(46,204,143,.45)}
 .batch .head>img.minithumb{width:30px;height:44px;object-fit:cover;border-radius:4px;border:1px solid var(--line)}
 input.doubt{border:2px solid #ff9f43;background:rgba(255,159,67,.15)}
+.cmp{font-size:12px;margin-top:4px;line-height:1.3}
+.cmp span{color:var(--muted)}
+.cmp.up{color:#ffd166;font-weight:700}
+.cmp.down{color:var(--bad);font-weight:700}
+.cmp.new{color:#7cc4ff}
+.cmp.same{color:var(--muted)}
+.cmp.okd{opacity:.75}
+.cmp .btn{padding:1px 8px;margin-left:4px}
 .ocr{font-family:ui-monospace,monospace;font-size:11px;color:var(--muted);max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .prog{height:8px;background:var(--bg2);border-radius:99px;overflow:hidden;border:1px solid var(--line)}
 .prog i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));width:0;transition:width .3s}
@@ -555,12 +563,42 @@ function fmtDate(s){ return parseYmd(s).toLocaleDateString('es-MX',{day:'numeric
 function currentSeason(ev){
   const list=state.seasons[ev];
   if(!list.length){ list.push(ymd(new Date())); save(); }
+  // Si ya pasó la hora de cierre de la temporada, empieza la siguiente sola (dura 25 días)
+  if(ev!=='mina'){ const cur=list[list.length-1], end=(state.seasonEnds||{})[ev+'|'+cur];
+    if(end&&new Date(end)<=new Date()){ const e=new Date(end), ns=ymd(e);
+      if(!list.includes(ns)&&ns>cur){ list.push(ns); list.sort(); const ne=new Date(e.getTime()+25*864e5);
+        state.seasonEnds[ev+'|'+ns]=`${ymd(ne)}T${String(ne.getHours()).padStart(2,'0')}:${String(ne.getMinutes()).padStart(2,'0')}`; save(); } } }
   return list[list.length-1];
 }
 function viewSeason(ev){ return ui.season[ev] || currentSeason(ev); }
 
 // ====== Cálculos ======
+// Brumarina: manda la tanda de capturas MÁS RECIENTE donde sale cada jugador (no el número más alto que se haya leído).
+// Dentro de una misma tanda (capturas subidas con menos de 20 min de diferencia) gana lo que confirmaste (✔/corregido); si no, el valor que más se repite.
+function brumaLatest(batches){
+  const bs=[...batches].sort((a,b)=>a.ts-b.ts); let tanda=0, last=-1e15; const tOf=new Map();
+  for(const b of bs){ if(b.ts-last>20*6e4) tanda++; last=b.ts; tOf.set(b,tanda); }
+  const best={};
+  for(const b of bs) for(const r of b.rows){
+    if(!r.memberId||r.score==null||!member(r.memberId)) continue;
+    const t=tOf.get(b), cur=best[r.memberId];
+    if(!cur||t>cur.t) best[r.memberId]={t,ts:b.ts,vals:[{v:r.score,ok:!!r.ok,ts:b.ts}]};
+    else if(t===cur.t){ cur.vals.push({v:r.score,ok:!!r.ok,ts:b.ts}); cur.ts=Math.max(cur.ts,b.ts); }
+  }
+  const out={};
+  for(const id in best){ const vs=best[id].vals, oks=vs.filter(x=>x.ok);
+    let v; if(oks.length) v=oks.sort((a,b)=>b.ts-a.ts)[0].v;
+    else { const c={}; vs.forEach(x=>c[x.v]=(c[x.v]||0)+1); v=+Object.keys(c).sort((a,b)=>(c[b]-c[a])||(b-a))[0]; }
+    out[id]={score:v,ts:best[id].ts}; }
+  return out;
+}
 function scoresFor(ev, period, phase){
+  if(ev==='bruma'){
+    const out=brumaLatest(state.batches.filter(b=>b.event==='bruma'&&b.period===period));
+    const man=state.manual[['bruma',period,''].join('|')]||{};
+    for(const id in man){ if(man[id]===null) delete out[id]; else out[id]={score:man[id],ts:null,manual:true}; }
+    return out;
+  }
   const out={};
   for(const b of state.batches){
     if(b.event!==ev || b.period!==period || (ev==='mina' && b.phase!==phase)) continue;
@@ -1074,7 +1112,7 @@ function applyRoundInfo(info){
 
 function thumb(canvas){ const c=document.createElement('canvas'); const s=120/canvas.height; c.width=Math.round(canvas.width*s); c.height=120; c.getContext('2d').drawImage(canvas,0,0,c.width,c.height); return c.toDataURL('image/jpeg',0.7); }
 
-let queue=[],busy=false,doneCount=0,totalCount=0;
+let queue=[],busy=false,doneCount=0,totalCount=0,runPrev={};
 function setProg(frac,txt){
   const w=document.getElementById('progWrap'); w.style.display='block';
   if(txt) document.getElementById('progTxt').textContent=txt;
@@ -1086,7 +1124,7 @@ function enqueue(files){
   queue.push(...imgs); totalCount+=imgs.length; run();
 }
 async function run(){
-  if(busy) return; busy=true;
+  if(busy) return; busy=true; runPrev={}; // valores de antes de esta tanda (para comparar)
   while(queue.length){
     const f=queue.shift();
     setProg(doneCount/totalCount,`Leyendo captura ${doneCount+1} de ${totalCount}…`);
@@ -1129,6 +1167,11 @@ async function run(){
       const batch={id:uid(),sig,ts:Date.now(),event:ev,detected:!!detectEvent(a),
         phase: ev==='mina' ? (a.tab!=null?'r'+(a.tab+1):'clasif') : null,
         period: ev==='mina' ? ui.minaWeek : currentSeason(ev), rows};
+      if(ev==='bruma'){
+        const k=batch.period; if(!runPrev[k]){ const m=scoresFor('bruma',k); runPrev[k]=Object.fromEntries(Object.entries(m).map(([id,x])=>[id,x.score])); }
+        rows.forEach(r=>{ if(r.memberId) r.prev=runPrev[k][r.memberId]??null; });
+        const man=state.manual['bruma|'+k+'|']; if(man) rows.forEach(r=>{ if(r.memberId) delete man[r.memberId]; }); // lo nuevo reemplaza lo corregido a mano
+      }
       state.batches.push(batch); entry.batchId=batch.id; save();
     }catch(e){
       console.error(e); entry.error=e.message||String(e);
@@ -1162,7 +1205,15 @@ function conflictOf(b,r){ if(!r.memberId||r.score==null||r.ok||b.reviewed||b.sou
   return null; }
 function batchDoubts(b){ if(b.reviewed) return b.rows.map(()=>false);
   const d=b.noOrder?b.rows.map(()=>false):orderCheck(b.rows); if(b.event==='explo') b.rows.forEach((r,i)=>{ if(r.score!=null&&r.score%100!==0) d[i]=true; });
-  b.rows.forEach((r,i)=>{ if(conflictOf(b,r)!=null) d[i]=true; if(r.ok) d[i]=false; }); return d; }
+  b.rows.forEach((r,i)=>{ if(conflictOf(b,r)!=null) d[i]=true; if(b.event==='bruma'&&r.prev!=null&&r.score!=null&&r.score!==r.prev) d[i]=true; if(r.ok) d[i]=false; }); return d; }
+// Comparación contra lo que había antes de subir (solo Brumarina)
+function prevBadge(b,r,i){ if(b.event!=='bruma'||r.prev===undefined||!r.memberId) return '';
+  if(r.score==null) return '';
+  if(r.prev==null) return `<div class="cmp new">🆕 nuevo</div>`;
+  const d=r.score-r.prev;
+  if(d>0) return `<div class="cmp up${r.ok?' okd':''}">▲ +${nf(d)} <span>antes ${nf(r.prev)}</span>${r.ok?' ✔':` <button class="btn small" data-okrow="${b.id}|${i}" title="El número está bien">✔ Correcto</button>`}</div>`;
+  if(d<0) return `<div class="cmp down${r.ok?' okd':''}">▼ ${nf(d)} <span>antes ${nf(r.prev)} · los diamantes no bajan, revisa</span>${r.ok?' ✔':` <button class="btn small sec" data-okrow="${b.id}|${i}" title="El número está bien">✔ Correcto</button>`}</div>`;
+  return `<div class="cmp same">= igual que antes</div>`; }
 function batchOk(b){ return b && b.rows.length>0 && b.rows.every(r=>r.memberId&&r.score!=null) && !batchDoubts(b).some(Boolean); }
 function renderBatches(){
   const box=document.getElementById('batches');
@@ -1199,8 +1250,10 @@ function renderBatches(){
             ${b.event==='mina'?`<select data-k="phase">${phaseOptions(b.phase)}</select>`:''}
           </div>
           ${okB?`<div class="small" style="margin-top:4px;color:var(--ok)">✅ Lista <button class="btn sec small" data-close="${e.id}" style="padding:2px 8px">▴ Minimizar</button></div>`:''}
-          <div class="small muted" style="margin-top:4px">${b.source==='tabla'?`<span class="tag">Tabla de Excel</span> ${b.prevCol?'columna F-ANT · semana del '+fmtDate(b.period):'columna FASES · semana del '+fmtDate(b.period)} · `:''}${b.rows.length} jugadores leídos · ${unm?`<span style="color:var(--warn)">${unm} sin reconocer</span>`:'todos reconocidos ✅'}${nd?(()=>{ const nc=b.rows.filter(r=>conflictOf(b,r)!=null).length;
-     return ` · <span style="color:#ff9f43">${nd} puntaje(s) dudoso(s) (${[nc?`${nc} no coincide(n) con otra captura`:null, nd-nc?(b.event==='explo'?'fuera de orden o no múltiplo de 100':'fuera de orden'):null].filter(Boolean).join(' · ')}): corrígelos o toca “Ya los revisé”</span> <button class="btn sec small" data-reviewed="${b.id}" style="padding:2px 8px">✔ Ya los revisé</button>`; })():''} ${b.detected?'':'· <span style="color:var(--warn)">evento no detectado, revisa</span>'}</div>
+          <div class="small muted" style="margin-top:4px">${b.source==='tabla'?`<span class="tag">Tabla de Excel</span> ${b.prevCol?'columna F-ANT · semana del '+fmtDate(b.period):'columna FASES · semana del '+fmtDate(b.period)} · `:''}${b.rows.length} jugadores leídos · ${unm?`<span style="color:var(--warn)">${unm} sin reconocer</span>`:'todos reconocidos ✅'}${b.event==='bruma'&&b.rows.some(r=>r.prev!==undefined)?(()=>{ const up=b.rows.filter(r=>r.prev!=null&&r.score>r.prev).length, dn=b.rows.filter(r=>r.prev!=null&&r.score!=null&&r.score<r.prev).length, nw=b.rows.filter(r=>r.memberId&&r.prev===null).length;
+     return ` · <b style="color:#ffd166">▲ ${up} subieron</b>${dn?` · <b style="color:var(--bad)">▼ ${dn} bajaron</b>`:''}${nw?` · 🆕 ${nw} nuevos`:''}`; })():''}${nd?(()=>{ const nc=b.rows.filter(r=>conflictOf(b,r)!=null).length;
+     const nch=b.event==='bruma'?b.rows.filter((r,i)=>doubt[i]&&r.prev!=null&&r.score!=null&&r.score!==r.prev&&conflictOf(b,r)==null).length:0;
+     return ` · <span style="color:#ff9f43">${nd} por revisar (${[nch?`${nch} cambiaron vs. lo que había: confírmalos con ✔ Correcto`:null, nc?`${nc} no coincide(n) con otra captura`:null, nd-nc-nch>0?(b.event==='explo'?'fuera de orden o no múltiplo de 100':'fuera de orden'):null].filter(Boolean).join(' · ')}): corrígelos o toca “Ya los revisé”</span> <button class="btn sec small" data-reviewed="${b.id}" style="padding:2px 8px">✔ Ya los revisé</button>`; })():''} ${b.detected?'':'· <span style="color:var(--warn)">evento no detectado, revisa</span>'}</div>
         </div>
         <div class="row"><button class="btn sec small" data-view="${e.id}">${e.showFull?'🙈 Ocultar captura':'👁 Ver captura'}</button>
         <button class="btn danger small" data-del="${b.id}">Quitar</button></div>
@@ -1210,7 +1263,7 @@ function renderBatches(){
       <table>${b.rows.map((r,i)=>`<tr class="${r.memberId?'':'unm'}">
         <td title="${esc(r.text)}">${(e.rowImgs||[])[i]?`<img class="rowimg" src="${e.rowImgs[i]}">`:`<span class="ocr">${esc(r.text||'(vacío)')}</span>`}</td>
         <td><select data-row="${i}">${memberOptions(r.memberId)}</select></td>
-        <td><input type="number" min="0" ${b.event==='explo'?'step="100"':''} data-score="${i}" value="${r.score??''}" placeholder="?" class="${doubt[i]?'doubt':''}" title="${doubt[i]?(conflictOf(b,r)!=null?`Otra captura dice ${conflictOf(b,r)}: revisa cuál es el correcto`:b.event==='explo'&&r.score%100!==0?'En Exploración solo hay 0 o múltiplos de 100':'No sigue el orden de mayor a menor: revisa este número'):''}"></td></tr>`).join('')}</table>
+        <td><input type="number" min="0" ${b.event==='explo'?'step="100"':''} data-score="${i}" value="${r.score??''}" placeholder="?" class="${doubt[i]?'doubt':''}" title="${doubt[i]?(b.event==='bruma'&&r.prev!=null&&r.score!==r.prev?'Cambió respecto a lo que había: revisa con la imagen y confirma':conflictOf(b,r)!=null?`Otra captura dice ${conflictOf(b,r)}: revisa cuál es el correcto`:b.event==='explo'&&r.score%100!==0?'En Exploración solo hay 0 o múltiplos de 100':'No sigue el orden de mayor a menor: revisa este número'):''}">${prevBadge(b,r,i)}</td></tr>`).join('')}</table>
       </div>
     </div>`;
   }).join('') || '<div class="small muted" style="margin-top:10px">Aún no hay capturas en esta sesión.</div>';
@@ -1255,6 +1308,8 @@ document.getElementById('batches').addEventListener('click',ev=>{
   if(op||cl){ const e=session.find(x=>x.id===(op||cl)); if(e){ e.open=!!op; if(cl) e.showFull=false; renderBatches(); } return; }
   const v=ev.target.dataset.view;
   if(v){ const e=session.find(x=>x.id===v); if(e&&e.full){ e.showFull=!e.showFull; renderBatches(); } return; }
+  const okr=ev.target.dataset.okrow;
+  if(okr){ const [bid,ri]=okr.split('|'), b=state.batches.find(x=>x.id===bid); if(b&&b.rows[+ri]){ b.rows[+ri].ok=true; save(); renderBatches(); renderAll(); } return; }
   const ad=ev.target.dataset.adopt;
   if(ad){ const b=state.batches.find(x=>x.id===ad); if(b){ session.unshift({id:uid(),file:'captura anterior',thumb:'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="60" height="90"><rect width="60" height="90" rx="8" fill="#1b3f86"/><text x="30" y="55" font-size="28" text-anchor="middle">📷</text></svg>'),error:null,batchId:b.id,rowImgs:[],showFull:false,open:true}); renderBatches(); window.scrollTo({top:document.getElementById('batches').offsetTop-80,behavior:'smooth'}); } return; }
   const rv=ev.target.dataset.reviewed;
