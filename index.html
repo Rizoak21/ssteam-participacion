@@ -989,12 +989,16 @@ async function parseRoundScreen(canvas){
   await names.setParameters({tessedit_pageseg_mode:'6'});
   try{
     const top=await names.recognize(grayCanvas(canvas,0,0,W,Math.round(H*0.22),sc));
+    // Pantalla del jefe de la Fase 1 ("Fases de expedición del clan"): no trae lista de jugadores
+    if(/fases?\s+de\s+expedici|testamentos?\s+de\s+expedici/i.test(top.data.text)) return {type:'skip',msg:'Pantalla del jefe de la Fase 1: no trae jugadores. Sube “Resultado de miembro”.'};
     if(!/enfrentamiento|ronda|alineaci|clanes/i.test(top.data.text)){
       // la tabla de clanes es una ventana encima y el encabezado queda oscurecido: se busca su texto
       const mid=await names.recognize(grayCanvas(canvas,0,Math.round(H*0.22),W,Math.round(H*0.26),sc,200));
       if(/gana\s*1\s*punto|defensa\s+efectiva|mismos\s+puntos/i.test(mid.data.text)) return await parseStandings(canvas,names);
       return null;
     }
+    // Fase de preparación (mié 9 a.m. → jue 9 a.m.): ahí salen los 3 clanes rivales de la semana
+    if(/preparaci/i.test(top.data.text)) return await parsePrep(canvas,names);
     await names.setParameters({tessedit_pageseg_mode:'11'});
     const full=await names.recognize(grayCanvas(canvas,0,0,W,H,sc),{},{blocks:true,text:true});
     const text=full.data.text.replace(/\s+/g,' '), words=wordsOf(full.data);
@@ -1057,6 +1061,61 @@ async function parseStandings(canvas,names){
   }
   await names.setParameters({tessedit_pageseg_mode:'7'});
   return {type:'stand',emb,pts,names:nms,our};
+}
+// Otros alfabetos para nombres de clanes (se LEEN tal cual, no se traducen). Se descargan solo cuando hacen falta, una vez.
+const extraWorkers={};
+async function getLangWorker(key){
+  if(extraWorkers[key]) return extraWorkers[key];
+  const L={asia:['chi_tra+chi_sim+jpn+kor','chino, japonés y coreano'], rus:['rus','ruso (cirílico)']}[key];
+  setProg(null,`Descargando ${L[1]} para leer nombres de clanes (solo la primera vez, puede tardar)…`);
+  extraWorkers[key]=await Tesseract.createWorker(L[0]);
+  await extraWorkers[key].setParameters({tessedit_pageseg_mode:'7'});
+  return extraWorkers[key];
+}
+const CJK_RE=/[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff\uac00-\ud7af]/, CYR_RE=/[\u0400-\u04ff]/;
+// Lee un nombre de clan probando nuestro alfabeto, cirílico y asiáticos; gana la lectura en la que el lector está más seguro
+async function readClanName(cv,names){
+  const cjkLike=l=>{ const tk=l.split(/\s+/); return tk.length>=3&&tk.reduce((a,x)=>a+x.length,0)/tk.length<=3.6; };
+  await names.setParameters({tessedit_pageseg_mode:'7'});
+  const r1=(await names.recognize(cv)).data, t1=r1.text.trim(), c1=r1.confidence;
+  const latinOk=t1.replace(/[^a-z0-9]/gi,'').length>=3&&!cjkLike(t1);
+  if(latinOk&&(c1==null||c1>=80)) return t1.replace(/=/g,'-').replace(/[^\w\-\s.·]/g,'').trim();
+  const cands=latinOk?[{t:t1.replace(/=/g,'-').replace(/[^\w\-\s.·]/g,'').trim(),c:c1??0}]:[];
+  try{ const w=await getLangWorker('rus'); const r=(await w.recognize(cv)).data, t=r.text.trim();
+    if(CYR_RE.test(t)&&t.replace(/[^\u0400-\u04ff0-9]/g,'').length>=2) cands.push({t:t.replace(/[^\u0400-\u04ff\w\-\s.·]/g,'').trim(),c:r.confidence??0}); }catch(e){ console.warn('sin ruso',e); }
+  try{ const w=await getLangWorker('asia'); const r=(await w.recognize(cv)).data, t=r.text.replace(/\s+/g,'').trim();
+    if(CJK_RE.test(t)) cands.push({t,c:r.confidence??0}); }catch(e){ console.warn('sin idiomas asiáticos',e); }
+  cands.sort((a,b)=>b.c-a.c);
+  return cands.length?cands[0].t:null;
+}
+// Lee los nombres de los 3 clanes que salen a la derecha (debajo de cada base): cada nombre por separado
+async function parsePrep(canvas,names){
+  const W=canvas.width, H=canvas.height, d=canvas.getContext('2d').getImageData(0,0,W,H).data;
+  const x0=Math.round(W*0.72), white=(x,y)=>{ const i=(y*W+x)*4; return d[i]>225&&d[i+1]>225&&d[i+2]>225; };
+  // renglones con mucho blanco = nombres (los focos de los edificios tienen muy poco)
+  const bands=[]; let cur=null;
+  for(let y=Math.round(H*0.38);y<Math.round(H*0.80);y++){ let c=0; for(let x=x0;x<W;x++) if(white(x,y)) c++;
+    if(c>=6){ if(cur&&y<=cur.y1+2){ cur.y1=y; cur.sum+=c; } else { cur={y0:y,y1:y,sum:c}; bands.push(cur); } } }
+  const nameBands=bands.filter(b=>b.y1-b.y0>=H*0.006).sort((a,b)=>b.sum-a.sum).slice(0,3).sort((a,b)=>a.y0-b.y0);
+  const out=[];
+  for(const b of nameBands){
+    const pad=Math.round((b.y1-b.y0)*0.9), cv=grayCanvas(canvas,x0,Math.max(0,b.y0-pad),W-x0,Math.min(H,b.y1+pad)-Math.max(0,b.y0-pad),2,225);
+    out.push(await readClanName(cv,names));
+  }
+  while(out.length<3) out.push(null);
+  await names.setParameters({tessedit_pageseg_mode:'7'});
+  return {type:'prep',names:out,count:nameBands.length};
+}
+function applyPrep(info){
+  const wk=ui.minaWeek, cur=rivalsOf(wk), read=info.names.filter(Boolean), notes=[];
+  const list=[...cur];
+  for(const n of read){ const m=list.find(r=>simToText(coreName(r.name),tokens(n))>=0.7); if(!m&&list.length<3) list.push({name:n}); }
+  setRivals(wk,list);
+  notes.push(read.length?`rivales: ${read.join(', ')}`:'no pude leer los nombres de los clanes');
+  const miss=3-list.length;
+  if(miss>0) notes.push(`⚠️ falta${miss>1?'n':''} ${miss} clan${miss>1?'es':''} que no pude leer: escríbelo en 🌙 Mina → en una ronda, menú “Rival” → ✏️ Editar los 3 clanes…`);
+  if(read.some(n=>CJK_RE.test(n)||CYR_RE.test(n))) notes.push('(revisa que los nombres en otro alfabeto estén bien escritos)');
+  return {notes};
 }
 function applyStandings(info){
   const wk=ui.minaWeek, notes=[];
@@ -1136,6 +1195,10 @@ async function run(){
       const cv=await fileToCanvas(f); entry.thumb=thumb(cv);
       // ¿Es la pantalla de una ronda (jefe rival / alineación de ataque)?
       const rinfo=await parseRoundScreen(cv).catch(()=>null);
+      if(rinfo&&rinfo.type==='skip'){ session.unshift({id:uid(),file:f.name,thumb:entry.thumb,info:'ℹ️ '+rinfo.msg}); doneCount++; renderBatches(); continue; }
+      if(rinfo&&rinfo.type==='prep'){ const res=applyPrep(rinfo); save();
+        session.unshift({id:uid(),file:f.name,thumb:entry.thumb,info:`⚔️ Preparación · semana del ${fmtDate(ui.minaWeek)}: ${res.notes.join(' · ')}`});
+        doneCount++; renderBatches(); renderAll(); continue; }
       if(rinfo&&rinfo.type==='stand'){ const res=applyStandings(rinfo); save();
         session.unshift({id:uid(),file:f.name,thumb:entry.thumb,info:`🏆 Clasificación de clanes · semana del ${fmtDate(ui.minaWeek)}: ${res.notes.join(' · ')}`});
         doneCount++; renderBatches(); renderAll(); continue; }
