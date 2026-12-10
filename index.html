@@ -69,6 +69,23 @@ td.c,th.c{text-align:center}
 .stat b{display:block;font-size:22px;font-family:var(--serif)}
 .miss{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .miss span{background:rgba(255,93,108,.14);border:1px solid rgba(255,93,108,.4);color:#ffc2c8;padding:3px 9px;border-radius:999px;font-size:13px}
+.miss.big{gap:8px;margin-top:10px}
+.miss.big span{font-size:15px;padding:6px 13px;font-weight:600}
+.misscard{border:2px solid rgba(255,93,108,.55);background:linear-gradient(180deg,rgba(255,93,108,.08),transparent 70%)}
+.misscard h3{font-size:20px;color:#ffc2c8}
+body.light .misscard h3{color:var(--bad)}
+.misscard.done{border-color:rgba(46,204,143,.55);background:linear-gradient(180deg,rgba(46,204,143,.08),transparent 70%)}
+.misscard.done h3{color:var(--ok)}
+.mtabs{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0;margin:4px 0 10px;border-bottom:1px solid var(--line)}
+.mtabs .chip{font-size:14px;padding:8px 14px}
+.mtabs .chip b{display:inline-block;min-width:20px;margin-left:6px;padding:0 6px;border-radius:999px;background:var(--bad);color:#fff;font-size:12px}
+#s-mina [data-mtab]{display:none}
+#s-mina [data-mtab].on{display:block}
+.rk td{padding:6px 8px}
+.rk tr.out td{opacity:.55}
+.rk tr.cut td{border-top:2px dashed var(--warn)}
+.rk .rbar{height:8px;border-radius:6px;background:var(--bg3);min-width:80px;overflow:hidden}
+.rk .rbar i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2))}
 .miss span.unseen{background:rgba(111,132,173,.14);border-color:rgba(111,132,173,.45);color:#c6d3ee}
 .batch{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0}
 .batch.err{border-color:var(--bad)}
@@ -279,23 +296,37 @@ body.viewer .cell{cursor:default}
     <div class="chips" id="minaPhases" style="margin-top:10px"></div>
     <div class="small muted" style="margin-top:6px">Clasificación: lunes 9pm → miércoles 9am (1 ataque). Rondas: jueves, viernes y sábado de 9am a 9am (1 ataque por día).</div>
   </div>
-  <div class="card" id="minaMedals"></div>
-  <div class="card" id="minaRound"></div>
-  <div class="card" id="minaStand" style="overflow-x:auto"></div>
-  <div class="card" id="minaWeekly" style="overflow-x:auto"></div>
-  <div class="card" id="minaRivalHist" style="overflow-x:auto"></div>
-  <div class="stats" id="minaStats"></div>
-  <div class="card">
-    <div class="row"><h3 class="grow" style="margin:0" id="minaMissTitle"></h3><button class="btn small" id="minaCopy">📋 Copiar lista</button></div>
-    <div class="miss" id="minaMiss"></div>
+  <div class="chips mtabs" id="minaTabs"></div>
+  <div data-mtab="resumen">
+    <div class="card" id="minaPulse"></div>
+    <div class="card misscard">
+      <div class="row"><h3 class="grow" style="margin:0" id="minaMissTitle"></h3><button class="btn small" id="minaCopy">📋 Copiar lista</button></div>
+      <div class="small muted" style="margin-top:4px">En rojo: salieron con 0. En gris: no aparecen en ninguna captura.</div>
+      <div class="miss big" id="minaMiss"></div>
+    </div>
+    <div class="stats" id="minaStats"></div>
+    <div class="card" id="minaRank" style="overflow-x:auto"></div>
   </div>
+  <div data-mtab="ronda">
+    <div class="card" id="minaMedals"></div>
+    <div class="card" id="minaRound"></div>
+  </div>
+  <div data-mtab="clanes">
+    <div class="card" id="minaStand" style="overflow-x:auto"></div>
+    <div class="card" id="minaRivalHist" style="overflow-x:auto"></div>
+  </div>
+  <div data-mtab="historial">
+    <div class="card" id="minaWeekly" style="overflow-x:auto"></div>
+    <div class="card" id="minaTrend" style="overflow-x:auto"></div>
+  </div>
+  <div data-mtab="semana">
   <div class="card" style="overflow-x:auto">
     <div class="row" style="margin-bottom:8px"><input type="search" class="search" data-search placeholder="🔎 Buscar jugador…"><span class="grow"></span><button class="btn small" id="minaImg">⬇️ Descargar imagen</button><span id="minaOrder"></span></div>
     <table id="minaTable"></table>
     <div class="small muted" style="margin-top:6px">Toca una celda para corregir el puntaje a mano (borde punteado = corregido a mano). “—” = no apareció en ninguna captura.</div>
   </div>
   <div class="card" id="minaWeekChart"></div>
-  <div class="card" id="minaTrend" style="overflow-x:auto"></div>
+  </div>
 </section>
 
 <!-- EXPLO / BRUMA (misma plantilla) -->
@@ -1481,7 +1512,9 @@ function renderMina(){
     <div class="stat"><span class="small muted">Con 0 (faltan)</span><b style="color:var(--bad)">${zero.length}</b></div>
     <div class="stat"><span class="small muted">Sin captura</span><b style="color:var(--none)">${unseen.length}</b></div>`;
   const miss=[...zero,...unseen];
-  document.getElementById('minaMissTitle').textContent=`Faltan por atacar · ${phName} (${miss.length})`;
+  document.getElementById('minaMissTitle').textContent=miss.length?`⚠️ No han atacado · ${phName} (${miss.length})`:`✅ ${phName}: todos atacaron`;
+  document.querySelector('#s-mina .misscard').classList.toggle('done',!miss.length);
+  ui.minaMiss=miss.length; renderMinaTabs(); renderMinaPulse(week,ui.minaPhase); renderMinaRank(sc,phName);
   document.getElementById('minaMiss').innerHTML=miss.length?miss.map(m=>`<span class="${sc[m.id]?'':'unseen'}" data-player="${m.id}">${esc(m.name)}</span>`).join(''):'<span style="background:none;border:0;color:var(--ok)">¡Todos atacaron! 🎉</span>';
   const rows=state.roster.map(m=>{
     let done=0,ev=0;
@@ -2306,6 +2339,43 @@ function roundResult(week,ph){
 }
 const RES_TXT={ok:'✅ la cumplimos',fail:'❌ no la cumplimos',live:'⏳ en curso',unk:'❔ por confirmar'};
 const ATK_TXT={ok:'✅ no la cumplió',fail:'❌ sí la cumplió',live:'⏳ en curso',unk:'❔ por confirmar'};
+// ====== Pestañas de la Mina lunar ======
+const MINA_TABS=[['resumen','🎯 Ataques y ranking'],['ronda',null],['semana','📋 Tabla de la semana'],['clanes','🏆 Clanes y rivales'],['historial','📈 Historial']];
+function renderMinaTabs(){
+  const nMiss=ui.minaMiss||0, t=ui.minaTab||'resumen', isF=ui.minaPhase==='clasif';
+  document.getElementById('minaTabs').innerHTML=MINA_TABS.map(([id,l])=>`<button class="chip ${id===t?'on':''}" data-mt="${id}">${l||(isF?'🏅 Medallas':'⚔️ Rival y meta')}${id==='resumen'&&nMiss?`<b>${nMiss}</b>`:''}</button>`).join('');
+  document.querySelectorAll('#s-mina [data-mtab]').forEach(d=>d.classList.toggle('on',d.dataset.mtab===t));
+}
+document.getElementById('minaTabs').onclick=e=>{ const b=e.target.closest('[data-mt]'); if(!b) return; ui.minaTab=b.dataset.mt; renderMinaTabs(); applySearch(document.getElementById('s-mina')); };
+// Avance rápido de la fase/ronda elegida (el detalle está en la pestaña Rival y meta)
+function renderMinaPulse(wk,ph){
+  const box=document.getElementById('minaPulse'); if(!box) return;
+  const md=minaWeek(wk), ts=topSum(md[ph].scores), name=MINA_PHASES.find(x=>x.id===ph).name;
+  const w=minaWindow(wk,ph), now=new Date(), left=w.end-now, live=now>=w.start&&left>0;
+  if(ph==='clasif'){
+    box.innerHTML=`<div class="row"><h3 class="grow" style="margin:0">🏅 ${name}</h3>${live?`<span class="small" style="color:var(--warn)">⏳ quedan <b>${fmtLeft(left)}</b></span>`:''}</div>
+      <div class="small muted" style="margin-top:4px">Medallas del top ${topN()}: <b style="color:var(--accent2);font-size:18px">${nf(ts.t)}</b> · ${ts.n} jugadores atacaron</div>`; return; }
+  const cfg=roundCfg(wk,ph); let t=ts.t; if(+cfg.ours>t) t=+cfg.ours;
+  const goal=roundGoals(wk,ph).baseGoal*(cfg.overload?2:1), p=goal?Math.min(1,t/goal):0, need=goal?Math.max(0,goal-t):0;
+  box.innerHTML=`<div class="row"><h3 class="grow" style="margin:0">⚔️ ${name}${cfg.rival?` · contra ${esc(cfg.rival)}`:''}</h3>${live?`<span class="small" style="color:var(--warn)">⏳ quedan <b>${fmtLeft(left)}</b></span>`:''}</div>
+    <div class="row small" style="margin-top:6px;gap:14px"><span>Emblemas (top ${topN()}): <b style="color:var(--accent2);font-size:18px">${nf(t)}</b>${goal?` <span class="muted">/ ${nf(goal)}</span>`:''}</span>
+      ${goal?`<span>${need?`Faltan <b style="color:var(--warn)">${nf(need)}</b>`:'<b style="color:var(--ok)">✅ ¡Defendida!</b>'} · ${Math.round(p*100)}%</span>`:'<span class="muted">Sin meta todavía: escríbela en ⚔️ Rival y meta.</span>'}</div>
+    ${goal?`<div class="bar" style="margin-top:8px"><i style="width:${p*100}%;background:${p>=1?'var(--ok)':'linear-gradient(90deg,var(--accent),var(--accent2))'}"></i></div>`:''}`;
+}
+// Ranking de jugadores de la fase/ronda elegida, de mayor a menor; los ${topN()} primeros cuentan
+function renderMinaRank(sc,phName){
+  const box=document.getElementById('minaRank'); if(!box) return;
+  const N=topN(), unit=ui.minaPhase==='clasif'?'medallas':'emblemas';
+  const rows=state.roster.map(m=>({m,v:(sc[m.id]||{}).score||0})).filter(r=>r.v>0).sort((a,b)=>b.v-a.v||coreName(a.m.name).localeCompare(coreName(b.m.name)));
+  if(!rows.length){ box.innerHTML=`<h3 style="margin-top:0">🏆 Ranking · ${phName}</h3><div class="small muted">Aún nadie tiene ${unit} en esta fase. Sube capturas para ver el ranking.</div>`; return; }
+  const max=rows[0].v, tot=rows.slice(0,N).reduce((t,r)=>t+r.v,0), medal=['🥇','🥈','🥉'];
+  box.innerHTML=`<div class="row"><h3 class="grow" style="margin:0">🏆 Ranking · ${phName}</h3><span class="small muted">Top ${N}: <b style="color:var(--accent2)">${nf(tot)}</b> ${unit}</span></div>
+    <div class="small muted" style="margin:4px 0 8px">De mayor a menor. Cuentan los ${N} mejores${rows.length>N?`; desde la línea amarilla ya no cuentan`:''}.</div>
+    <table class="rk"><tr><th>#</th><th>Jugador</th><th class="c">${unit[0].toUpperCase()+unit.slice(1)}</th><th></th></tr>
+    ${rows.map((r,i)=>`<tr class="${i>=N?'out':''} ${i===N?'cut':''}" data-n="${coreName(r.m.name)} ${(r.m.aliases||[]).join(' ')}"><td class="pos">${i<3?medal[i]:i+1}</td>
+      <td>${dot(r.m)}<span class="pl" data-player="${r.m.id}">${esc(r.m.name)}</span></td><td class="c"><b>${nf(r.v)}</b></td>
+      <td style="width:40%"><div class="rbar"><i style="width:${r.v/max*100}%"></i></div></td></tr>`).join('')}</table>`;
+}
 function renderMinaRound(){
   const box=document.getElementById('minaRound'); if(!box) return;
   const wk=ui.minaWeek, rounds=['r1','r2','r3'];
@@ -2369,10 +2439,10 @@ function renderMinaRound(){
           <select data-rk="atkRes" class="small" style="margin-top:6px"><option value="">automático</option><option value="fail" ${cfg.atkRes==='fail'?'selected':''}>❌ confirmar: el rival sí la cumplió</option><option value="ok" ${cfg.atkRes==='ok'?'selected':''}>✅ confirmar: el rival no la cumplió</option></select></div>
         <div class="stat"><span class="small muted">Puntos de la ronda</span><b style="color:var(--accent2)">${rr.known?`SSTeam ${rr.pts} – ${rr.rivalPts} ${esc(cfg.rival||'rival')}`:'—'}</b><span class="small muted">${rr.known?(rr.over?'ronda terminada':'si se queda así'):'falta saber si cada clan cumple su meta'}</span></div></div>
       <div class="small muted" style="margin-top:6px">Reparto: cada clan parte de 1 punto; +1 si cumplimos nuestra meta, −1 si el rival cumple la suya (no/sí 0–2 · sí/sí 1–1 · sí/no 2–0 · no/no 1–1).</div>`; })()}
-    ${noAtk.length?`<div class="small" style="margin-top:10px"><b style="color:var(--bad)">No han atacado en esta ronda (${noAtk.length}):</b></div>
-      <div class="miss">${noAtk.map(m=>`<span data-player="${m.id}">${esc(m.name)}</span>`).join('')}</div>`:''}`;
+    ${noAtk.length?`<div class="small" style="margin-top:10px"><a href="#" data-mt="resumen" style="color:var(--bad)"><b>⚠️ ${noAtk.length} no han atacado en esta ronda → ver lista</b></a></div>`:''}`;
 }
 document.addEventListener('click',e=>{ const u=e.target.closest('[data-unlearn]'); if(u){ e.preventDefault(); state.learnedSteps=(state.learnedSteps||[]).filter(x=>x[0]!==+u.dataset.unlearn); save(); renderMina(); } });
+document.addEventListener('click',e=>{ const a=e.target.closest('#minaRound [data-mt]'); if(a){ e.preventDefault(); ui.minaTab=a.dataset.mt; renderMinaTabs(); window.scrollTo({top:0}); } });
 document.addEventListener('click',e=>{ const t=e.target.closest('[data-rtab]'); if(t){ ui.minaPhase=t.dataset.rtab; ui.trendPhase=t.dataset.rtab; renderMina(); } });
 document.addEventListener('change',e=>{ const k=e.target.dataset&&e.target.dataset.rk; if(!k) return;
   const wk=ui.minaWeek, ph=['r1','r2','r3'].includes(ui.minaPhase)?ui.minaPhase:'r1';
