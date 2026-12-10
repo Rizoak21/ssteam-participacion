@@ -23,7 +23,9 @@ body.light .tag{background:#eef3fb}
 body.light .s-man{outline-color:#1f5fc9}
 *{box-sizing:border-box}
 body{margin:0;background:linear-gradient(180deg,var(--bg) 0%,var(--bg3,#0a1c3d) 100%) fixed;color:var(--txt);
-  font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh}
+  font:15px/1.45 var(--serif);min-height:100vh}
+button,input,select,textarea,optgroup{font-family:inherit}
+svg text{font-family:var(--serif)}
 header{padding:16px 16px 0;max-width:1000px;margin:0 auto}
 h1{font-family:var(--serif);font-size:26px;margin:0;letter-spacing:.3px}
 h1 span{color:var(--accent2)}
@@ -111,7 +113,7 @@ input.doubt{border:2px solid #ff9f43;background:rgba(255,159,67,.15)}
 .cmp.same{color:var(--muted)}
 .cmp.okd{opacity:.75}
 .cmp .btn{padding:1px 8px;margin-left:4px}
-.ocr{font-family:ui-monospace,monospace;font-size:11px;color:var(--muted);max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ocr{font-size:11px;color:var(--muted);max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .prog{height:8px;background:var(--bg2);border-radius:99px;overflow:hidden;border:1px solid var(--line)}
 .prog i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));width:0;transition:width .3s}
 .tag{font-size:11px;padding:2px 7px;border-radius:99px;background:var(--panel2);border:1px solid var(--line);color:var(--accent2);font-weight:700}
@@ -144,7 +146,7 @@ nav button .ns{display:none}
 .evc h3{margin:0;font-size:18px}
 .evc .top{display:flex;gap:12px;align-items:center}
 .ring{flex:0 0 auto}
-.ring text{font:700 15px system-ui,sans-serif;fill:#fff}
+.ring text{font:700 15px var(--serif);fill:#fff}
 .kv{display:flex;justify-content:space-between;font-size:13px;color:var(--muted)} .kv b{color:var(--txt)}
 .pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:700}
 .alert{border-radius:12px;padding:10px 12px;margin:10px 0;font-size:14px}
@@ -1828,7 +1830,7 @@ function fitText(g,t,max){ if(g.measureText(t).width<=max) return t; while(t.len
 // ====== Imagen de alta calidad genérica (Mina, Exploración, Brumarina) ======
 // cfg: {kicker,title,sub,chips:[[texto,color]], cols:[{h,w,al}], rows:[[{t:'text'|'pill'|'bar'|'pos'|'name', v, c, p, m}]], legend:[[color,texto]], note}
 function drawSheet(cfg){
-  const SANS='"Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans Symbols 2", "Segoe UI Symbol", sans-serif';
+  const SANS='Cambria, "Cambria Math", Georgia, "Times New Roman", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji", serif';
   const SERIF='Cambria, Georgia, "Times New Roman", serif';
   const W=1080, P=44, RH=46, S=3, headH=cfg.chips&&cfg.chips.length?236:200, tableHead=46, footH=110;
   const H=headH+tableHead+cfg.rows.length*RH+footH;
@@ -1919,7 +1921,7 @@ function drawRanking(){
   const list=onlyLow?rows.filter(r=>r.total<1):rows;
   const evs=['mina','explo','bruma'].filter(e=>has[e]);
   if(!evs.length) return null;
-  const SANS='"Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans Symbols 2", "Segoe UI Symbol", sans-serif';
+  const SANS='Cambria, "Cambria Math", Georgia, "Times New Roman", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji", serif';
   const SERIF='Cambria, Georgia, "Times New Roman", serif';
   const col=p=>p>=1?'#2ecc8f':p>=0.5?'#ffc048':'#ff5d6c';
   const W=1080, P=44, RH=48, S=3;
@@ -2976,10 +2978,10 @@ function drawWheel(g,R,pool,rot){
   for(const x of pool){ const sw=x.t/tot*Math.PI*2;
     g.beginPath(); g.moveTo(0,0); g.arc(0,0,R,a,a+sw); g.closePath(); g.fillStyle=mcol(x.m); g.fill(); g.strokeStyle='#071634'; g.lineWidth=2; g.stroke();
     if(sw>0.06){ g.save(); g.rotate(a+sw/2); g.textAlign='right'; g.textBaseline='middle'; g.fillStyle='#06132b';
-      g.font=`700 ${Math.max(9,Math.min(15,sw*R*0.45))}px system-ui,sans-serif`; g.fillText(fitText(g,x.m.name,R*0.72),R-10,0); g.restore(); }
+      g.font=`700 ${Math.max(9,Math.min(15,sw*R*0.45))}px Cambria, Georgia, serif`; g.fillText(fitText(g,x.m.name,R*0.72),R-10,0); g.restore(); }
     a+=sw; }
   g.beginPath(); g.arc(0,0,R*0.16,0,Math.PI*2); g.fillStyle='#0d2a63'; g.fill(); g.strokeStyle='#ffd166'; g.lineWidth=3; g.stroke();
-  g.fillStyle='#ffd166'; g.font='700 20px system-ui'; g.textAlign='center'; g.textBaseline='middle'; g.fillText('🎲',0,1);
+  g.fillStyle='#ffd166'; g.font='700 20px Cambria, "Segoe UI Emoji", "Noto Color Emoji", serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText('🎲',0,1);
   g.restore();
 }
 function spinWheel(pool,winnerId,title){
