@@ -2266,8 +2266,6 @@ function renderMinaMedals(){
   // mejor marca previa de cada jugador en la Clasificación (semanas anteriores)
   const best={}; for(const w of weeks.filter(w=>w<wk)){ const sc=minaWeek(w).clasif.scores; for(const id in sc){ best[id]=Math.max(best[id]||0,sc[id].score||0); } }
   const pot=state.roster.map(m=>Math.max((cur.sc[m.id]||{}).score||0,best[m.id]||0)).sort((a,b)=>b-a).slice(0,topN()).reduce((t,v)=>t+v,0);
-  // con ticket de sobrecarga en ataque, cada jugador puede ~duplicar sus medallas
-  const ovl=cur.t*2; // sobrecarga: el top 30 actual duplica sus medallas
   const below=state.roster.map(m=>({m,c:(cur.sc[m.id]||{}).score||0,b:best[m.id]||0})).filter(x=>x.b>x.c).sort((a,b)=>(b.b-b.c)-(a.b-a.c));
   const top=state.roster.map(m=>({m,v:(cur.sc[m.id]||{}).score||0})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v);
   const d=prev?cur.t-prev.t:null, need=goal?Math.max(0,goal-cur.t):null;
@@ -2285,7 +2283,6 @@ function renderMinaMedals(){
       <div class="stat"><span class="small muted">Dificultad</span><b><input type="number" min="1" value="${lvl??''}" placeholder="?" data-mlevel style="width:70px;font-size:18px;font-weight:700"></b><span class="small muted">de esta semana</span></div>
       <div class="stat"><span class="small muted">Meta para subir</span><b><input type="number" min="0" step="100" value="${goal??''}" placeholder="medallas" data-mgoal style="width:110px;font-size:16px;font-weight:700"></b>
         <span class="small muted">${goal?(need?`faltan ${nf(need)}`:'✅ ¡meta alcanzada!'):'escríbela cuando la sepas'}</span></div>
-      <div class="stat"><span class="small muted">⚡ Con sobrecarga (×2)</span><b style="color:#ffd166">${nf(ovl)}</b><span class="small muted">si el top ${topN()} actual usa el ticket (${nf(cur.t)} × 2)</span></div>
       <div class="stat"><span class="small muted">Potencial (top ${topN()})</span><b style="color:var(--ok)">${nf(pot)}</b><span class="small muted">si cada quien iguala su mejor marca${pot>cur.t?` (+${nf(pot-cur.t)})`:''}</span></div>
     </div>
     ${goal?`<div class="bar" style="height:12px;margin-top:10px"><i style="width:${Math.min(100,cur.t/goal*100)}%;background:linear-gradient(90deg,var(--accent),var(--ok))"></i></div>
