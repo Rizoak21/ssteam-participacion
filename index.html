@@ -1027,6 +1027,8 @@ async function parseRoundScreen(canvas){
       // la tabla de clanes es una ventana encima y el encabezado queda oscurecido: se busca su texto
       const mid=await names.recognize(grayCanvas(canvas,0,Math.round(H*0.22),W,Math.round(H*0.26),sc,200));
       if(/gana\s*1\s*punto|defensa\s+efectiva|mismos\s+puntos/i.test(mid.data.text)) return await parseStandings(canvas,names);
+      // Árbol de mejoras del jefe rival ("Mostrar todas las mejoras"): arriba sale el total de medallas del rival (su debuff)
+      if(/mostrar\s*todas|todas\s*las\s*mejoras|resumen\s*de\s*estad/i.test(mid.data.text)) return await parseRivalTree(canvas,names,sc);
       return null;
     }
     // Fase de preparación (mié 9 a.m. → jue 9 a.m.): ahí salen los 3 clanes rivales de la semana
@@ -1221,6 +1223,43 @@ function applyStandings(info){
   if(miss.length) notes.push(`⚠️ no supe qué clan va en el lugar ${miss.join(', ')}: escríbelo a mano`);
   return {notes};
 }
+// ====== Árbol de mejoras del jefe rival: total de medallas (debuff) junto a "Mostrar todas las mejoras" ======
+async function parseRivalTree(canvas,names,sc){
+  const W=canvas.width, H=canvas.height, y0=Math.round(H*0.18), h=Math.round(H*0.34);
+  await names.setParameters({tessedit_pageseg_mode:'11'});
+  const r=await names.recognize(grayCanvas(canvas,0,y0,W,h,sc,200),{},{blocks:true,text:true});
+  const ws=wordsOf(r.data), mo=ws.find(w=>/^mostr/i.test(w.text))||ws.find(w=>/^todas$/i.test(w.text));
+  let medals=null;
+  if(mo){
+    // recuadro de la medalla: a la izquierda de "Mostrar", en la misma línea (número blanco sobre gris)
+    const bx0=mo.bbox.x0/sc, by0=mo.bbox.y0/sc+y0, by1=mo.bbox.y1/sc+y0, lh=by1-by0;
+    const {nums}=await getWorkers();
+    const t=await nums.recognize(grayCanvas(canvas,Math.round(W*0.13),Math.round(by0-lh*0.5),Math.max(8,Math.round(bx0-W*0.17)),Math.round(lh*2),3,200));
+    const d=parseDigits(t.data.text); if(d&&d.length>=3) medals=+d;
+    if(medals==null){ // respaldo: números de la misma línea leídos como texto
+      const line=ws.filter(w=>w.bbox.x1<=mo.bbox.x0&&Math.abs((w.bbox.y0+w.bbox.y1)/2-(mo.bbox.y0+mo.bbox.y1)/2)<(mo.bbox.y1-mo.bbox.y0))
+        .map(w=>w.text.replace(/[.,\s]/g,'')).filter(x=>/^\d{3,7}$/.test(x)).sort((a,b)=>b.length-a.length);
+      if(line.length) medals=+line[0]; }
+  }
+  if(medals==null){ const m=r.data.text.replace(/[.,]/g,'').match(/(\d{3,7})\D{0,6}mostr/i); if(m) medals=+m[1]; }
+  return {type:'tree',medals};
+}
+// Medallas del rival → ronda elegida (si no hay una elegida, la ronda en curso)
+function applyRivalTree(info){
+  const wk=ui.minaWeek, live=minaPhaseAt(new Date()), R=['r1','r2','r3'];
+  const ph=R.includes(ui.minaPhase)?ui.minaPhase:R.includes(live)?live:'r1';
+  if(!info.medals) return {ph,notes:['es el árbol de mejoras del rival, pero no pude leer sus medallas: escríbelas a mano en ⚔️ Rival y meta']};
+  const c=roundCfg(wk,ph), notes=[];
+  const prev=+c.rivalMedals||0;
+  setRoundCfg(wk,ph,'rivalMedals',info.medals);
+  notes.push(`medallas del rival: ${nf(info.medals)}${prev&&prev!==info.medals?` (antes ${nf(prev)})`:''}`);
+  if(c.rival){ const list=rivalsOf(wk).map(x=>({...x})), r=list.find(x=>x.name===c.rival); if(r){ r.medals=info.medals; setRivals(wk,list); } notes.push(`rival ${c.rival}`); }
+  else notes.push('esta captura no trae el nombre del clan: elige el rival en la lista');
+  if(+c.goal){ learnPair(info.medals,+c.goal); }
+  notes.push(`→ necesitamos ${nf(emblemsFor(info.medals))} emblemas`);
+  notes.push('(revisa que el número sea el de la captura)');
+  return {ph,notes};
+}
 // Aplica lo leído a la ronda de la semana (y aprende medallas→emblemas si ya conocemos al rival)
 function uniCore(s){ return norm(s).replace(/[^\p{L}\p{N}]/gu,''); }
 function uniSim(a,b){ a=uniCore(a); b=uniCore(b); if(!a||!b) return 0; if(a===b) return 1;
@@ -1283,6 +1322,9 @@ async function run(){
       if(rinfo&&rinfo.type==='skip'){ session.unshift({id:uid(),file:f.name,thumb:entry.thumb,info:'ℹ️ '+rinfo.msg}); doneCount++; renderBatches(); continue; }
       if(rinfo&&rinfo.type==='prep'){ const res=applyPrep(rinfo); save();
         session.unshift({id:uid(),file:f.name,thumb:entry.thumb,info:`⚔️ Preparación · semana del ${fmtDate(ui.minaWeek)}: ${res.notes.join(' · ')}`});
+        doneCount++; renderBatches(); renderAll(); continue; }
+      if(rinfo&&rinfo.type==='tree'){ const res=applyRivalTree(rinfo); save();
+        session.unshift({id:uid(),file:f.name,thumb:entry.thumb,info:`🏅 Medallas del rival · ${MINA_PHASES.find(p=>p.id===res.ph).name} · semana del ${fmtDate(ui.minaWeek)}: ${res.notes.join(' · ')}`});
         doneCount++; renderBatches(); renderAll(); continue; }
       if(rinfo&&rinfo.type==='stand'){ const res=applyStandings(rinfo); save();
         session.unshift({id:uid(),file:f.name,thumb:entry.thumb,info:`🏆 Clasificación de clanes · semana del ${fmtDate(ui.minaWeek)}: ${res.notes.join(' · ')}`});
