@@ -1244,21 +1244,14 @@ async function parseRivalTree(canvas,names,sc){
   if(medals==null){ const m=r.data.text.replace(/[.,]/g,'').match(/(\d{3,7})\D{0,6}mostr/i); if(m) medals=+m[1]; }
   return {type:'tree',medals};
 }
-// Medallas del rival → ronda elegida (si no hay una elegida, la ronda en curso)
-function applyRivalTree(info){
-  const wk=ui.minaWeek, live=minaPhaseAt(new Date()), R=['r1','r2','r3'];
-  const ph=R.includes(ui.minaPhase)?ui.minaPhase:R.includes(live)?live:'r1';
-  if(!info.medals) return {ph,notes:['es el árbol de mejoras del rival, pero no pude leer sus medallas: escríbelas a mano en ⚔️ Rival y meta']};
-  const c=roundCfg(wk,ph), notes=[];
-  const prev=+c.rivalMedals||0;
-  setRoundCfg(wk,ph,'rivalMedals',info.medals);
-  notes.push(`medallas del rival: ${nf(info.medals)}${prev&&prev!==info.medals?` (antes ${nf(prev)})`:''}`);
-  if(c.rival){ const list=rivalsOf(wk).map(x=>({...x})), r=list.find(x=>x.name===c.rival); if(r){ r.medals=info.medals; setRivals(wk,list); } notes.push(`rival ${c.rival}`); }
-  else notes.push('esta captura no trae el nombre del clan: elige el rival en la lista');
-  if(+c.goal){ learnPair(info.medals,+c.goal); }
-  notes.push(`→ necesitamos ${nf(emblemsFor(info.medals))} emblemas`);
-  notes.push('(revisa que el número sea el de la captura)');
-  return {ph,notes};
+// Medallas del rival: la captura no trae el nombre del clan, así que se elige en una lista (combo)
+function setRivalMedals(wk,name,medals){
+  const list=rivalsOf(wk).map(x=>({...x})), r=list.find(x=>x.name===name); if(!r) return [];
+  r.medals=medals; setRivals(wk,list);
+  // las rondas que ya tienen ese clan toman sus medallas; las demás las toman al elegirlo
+  const phs=['r1','r2','r3'].filter(x=>roundCfg(wk,x).rival===name);
+  phs.forEach(x=>{ setRoundCfg(wk,x,'rivalMedals',medals); const g=+roundCfg(wk,x).goal; if(g) learnPair(medals,g); });
+  return phs;
 }
 // Aplica lo leído a la ronda de la semana (y aprende medallas→emblemas si ya conocemos al rival)
 function uniCore(s){ return norm(s).replace(/[^\p{L}\p{N}]/gu,''); }
@@ -1323,9 +1316,9 @@ async function run(){
       if(rinfo&&rinfo.type==='prep'){ const res=applyPrep(rinfo); save();
         session.unshift({id:uid(),file:f.name,thumb:entry.thumb,info:`⚔️ Preparación · semana del ${fmtDate(ui.minaWeek)}: ${res.notes.join(' · ')}`});
         doneCount++; renderBatches(); renderAll(); continue; }
-      if(rinfo&&rinfo.type==='tree'){ const res=applyRivalTree(rinfo); save();
-        session.unshift({id:uid(),file:f.name,thumb:entry.thumb,info:`🏅 Medallas del rival · ${MINA_PHASES.find(p=>p.id===res.ph).name} · semana del ${fmtDate(ui.minaWeek)}: ${res.notes.join(' · ')}`});
-        doneCount++; renderBatches(); renderAll(); continue; }
+      if(rinfo&&rinfo.type==='tree'){
+        session.unshift({id:uid(),file:f.name,thumb:entry.thumb,tree:{wk:ui.minaWeek,medals:rinfo.medals,clan:null}});
+        doneCount++; renderBatches(); continue; }
       if(rinfo&&rinfo.type==='stand'){ const res=applyStandings(rinfo); save();
         session.unshift({id:uid(),file:f.name,thumb:entry.thumb,info:`🏆 Clasificación de clanes · semana del ${fmtDate(ui.minaWeek)}: ${res.notes.join(' · ')}`});
         doneCount++; renderBatches(); renderAll(); continue; }
@@ -1405,20 +1398,44 @@ function prevBadge(b,r,i){ if(b.event!=='bruma'||r.prev===undefined||!r.memberId
   if(d<0) return `<div class="cmp down${r.ok?' okd':''}">▼ ${nf(d)} <span>antes ${nf(r.prev)} · los diamantes no bajan, revisa</span>${r.ok?' ✔':` <button class="btn small sec" data-okrow="${b.id}|${i}" title="El número está bien">✔ Correcto</button>`}</div>`;
   return `<div class="cmp same">= igual que antes</div>`; }
 function batchOk(b){ return b && b.rows.length>0 && b.rows.every(r=>r.memberId&&r.score!=null) && !batchDoubts(b).some(Boolean); }
+// Tarjeta de la captura del árbol de mejoras: número leído (se puede corregir) + combo del clan
+function treeCard(e){
+  const t=e.tree, all=rivalsOf(t.wk), rv=all.filter(r=>!r.medals), head=`${e.thumb?`<img src="${e.thumb}" class="minithumb">`:''}`;
+  if(t.clan) return `<div class="batch mini" style="border-color:var(--accent)"><div class="head">${head}<div class="grow small">🏅 <b>Medallas del rival</b> · semana del ${fmtDate(t.wk)}: <b>${esc(t.clan)}</b> tiene <b>${nf(t.medals)}</b> medallas → necesitamos <b>${nf(emblemsFor(t.medals))}</b> emblemas</div><button class="btn sec small" data-treeundo="${e.id}">Cambiar</button><button class="btn sec small" data-go="mina">Ver en Mina</button></div></div>`;
+  const body=!all.length
+    ? `<div class="alert warn small" style="margin:6px 0">⚠️ Todavía no hay clanes rivales en la semana del ${fmtDate(t.wk)}. Sube primero la captura de los clanes (Preparación o la tabla de Clasificación) y luego vuelve a subir esta.</div>`
+    : !rv.length ? `<div class="alert info small" style="margin:6px 0">Los ${all.length} clanes de la semana ya tienen sus medallas. Si una está mal, cámbiala en ⚔️ Rival y meta.</div>`
+    : `<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px;align-items:center">
+        <label class="small">Medallas <input type="number" min="0" data-treemed="${e.id}" value="${t.medals??''}" placeholder="escríbelas" style="width:100px"></label>
+        <label class="small">¿De qué clan es? <select data-treeclan="${e.id}"><option value="">— elige el clan —</option>${rv.map(r=>`<option value="${esc(r.name)}">${esc(r.name)}</option>`).join('')}</select></label>
+      </div><div class="small muted" style="margin-top:4px">${t.medals?'Revisa que el número sea el de la captura.':'No pude leer el número: escríbelo.'}</div>`;
+  return `<div class="batch mini" style="border-color:var(--warn)"><div class="head">${head}<div class="grow small">🏅 <b>Árbol de mejoras del rival</b> · ${esc(e.file)}${t.medals?` · leí <b>${nf(t.medals)}</b> medallas`:''}</div></div>${body}</div>`;
+}
+document.addEventListener('change',ev=>{
+  const m=ev.target.dataset&&ev.target.dataset.treemed; if(m){ const e=session.find(x=>x.id===m); if(e) e.tree.medals=+ev.target.value||null; return; }
+  const id=ev.target.dataset&&ev.target.dataset.treeclan; if(!id||!ev.target.value) return;
+  const e=session.find(x=>x.id===id); if(!e) return;
+  if(!e.tree.medals){ toast('Primero escribe las medallas'); ev.target.value=''; return; }
+  const phs=setRivalMedals(e.tree.wk,ev.target.value,e.tree.medals); e.tree.clan=ev.target.value; save();
+  toast(`${e.tree.clan}: ${nf(e.tree.medals)} medallas${phs.length?' · '+phs.map(x=>x.toUpperCase()).join(', '):''}`);
+  renderBatches(); renderAll(); });
+document.addEventListener('click',ev=>{ const b=ev.target.closest('[data-treeundo]'); if(!b) return; const e=session.find(x=>x.id===b.dataset.treeundo); if(e){ const wk=e.tree.wk, n=e.tree.clan; setRivals(wk,rivalsOf(wk).map(x=>x.name===n?{...x,medals:undefined}:x));
+  ['r1','r2','r3'].forEach(x=>{ if(roundCfg(wk,x).rival===n) setRoundCfg(wk,x,'rivalMedals',''); }); e.tree.clan=null; save(); renderBatches(); renderAll(); } });
 function renderBatches(){
   const box=document.getElementById('batches');
   let rev=0,ok=0,err=0;
   let dup=0;
-  for(const e of session){ if(e.info) continue; const b=state.batches.find(x=>x.id===e.batchId); if(e.dup) dup++; else if(e.error||!b) err++; else if(batchOk(b)) ok++; else rev++; }
+  for(const e of session){ if(e.tree){ if(!e.tree.clan) rev++; continue; } if(e.info) continue; const b=state.batches.find(x=>x.id===e.batchId); if(e.dup) dup++; else if(e.error||!b) err++; else if(batchOk(b)) ok++; else rev++; }
   document.getElementById('reviewCount').innerHTML=session.length?
     `<span class="tag" style="color:var(--warn)">Por revisar: ${rev}</span>
      <span class="tag" style="color:var(--ok)">Listas: ${ok}</span>
      ${err?`<span class="tag" style="color:var(--bad)">Con error: ${err}</span>`:''}
      ${dup?`<span class="tag" style="color:var(--muted)">Repetidas: ${dup}</span>`:''}`:'';
   // primero las que faltan por revisar, luego errores, al final las listas (minimizadas)
-  const rank=e=>{ if(e.info) return 2; const b=state.batches.find(x=>x.id===e.batchId); return e.error||!b?1:batchOk(b)?2:0; };
+  const rank=e=>{ if(e.tree) return e.tree.clan?2:0; if(e.info) return 2; const b=state.batches.find(x=>x.id===e.batchId); return e.error||!b?1:batchOk(b)?2:0; };
   box.innerHTML=[...session].sort((x,y)=>rank(x)-rank(y)).map(e=>{
     const b=state.batches.find(x=>x.id===e.batchId);
+    if(e.tree) return treeCard(e);
     if(e.info) return `<div class="batch mini" style="border-color:var(--accent)"><div class="head">${e.thumb?`<img src="${e.thumb}" class="minithumb">`:''}<div class="grow small">📋 <b>Datos de ronda leídos</b> · ${esc(e.info)}</div><button class="btn sec small" data-go="mina">Ver en Mina</button></div></div>`;
     if(e.dup) return `<div class="batch mini"><div class="head"><div class="grow small">♻️ <b>${esc(e.file)}</b> · <span class="muted">${esc(e.error)}</span></div></div></div>`;
     if(e.error||!b) return `<div class="batch err"><div class="head">${e.thumb?`<img src="${e.thumb}">`:''}<div class="grow"><b>${esc(e.file)}</b><div class="small" style="color:var(--bad)">${esc(e.error||'Captura quitada')}</div></div>${!e.error&&e.deleted?`<button class="btn small" data-undo="${e.id}">↩ Recuperar</button>`:''}</div></div>`;
