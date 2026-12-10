@@ -989,6 +989,7 @@ async function parseRoundScreen(canvas){
   await names.setParameters({tessedit_pageseg_mode:'6'});
   try{
     const top=await names.recognize(grayCanvas(canvas,0,0,W,Math.round(H*0.22),sc));
+    const isStand=async()=>/gana\s*1\s*punto|defensa\s+efectiva|mismos\s+puntos|grupo\s*campe/i.test((await names.recognize(grayCanvas(canvas,0,Math.round(H*0.22),W,Math.round(H*0.26),sc,200))).data.text);
     // Pantalla del jefe de la Fase 1 ("Fases de expedición del clan"): no trae lista de jugadores
     if(/fases?\s+de\s+expedici|testamentos?\s+de\s+expedici/i.test(top.data.text)) return {type:'skip',msg:'Pantalla del jefe de la Fase 1: no trae jugadores. Sube “Resultado de miembro”.'};
     if(!/enfrentamiento|ronda|alineaci|clanes/i.test(top.data.text)){
@@ -1006,6 +1007,7 @@ async function parseRoundScreen(canvas){
     const info={round:rm?'r'+rm:null};
     // Tabla de clanes ("Gana 1 punto por un ataque o defensa…"): puntos y emblemas de los 4 clanes
     if(/gana\s*1\s*punto|defensa\s+efectiva/i.test(text)) return await parseStandings(canvas,names);
+    if(/clasificaci/i.test(text)&&await isStand()) return await parseStandings(canvas,names);
     // Pantalla "Alineación de ataque del jefe aliado": 17290/21100
     const fr=text.match(/(\d{3,6})\s*\/\s*(\d{3,6})/);
     if(/alineaci|conseguidos/i.test(text)&&fr){ info.type='atk'; info.rivalEmblems=+fr[1]; info.rivalGoal=+fr[2];
@@ -1030,14 +1032,45 @@ async function parseRoundScreen(canvas){
   } finally { await names.setParameters({tessedit_pageseg_mode:'7'}); }
 }
 // Lee la tabla de clanes por columnas (así el ícono de medalla no se mezcla con los números)
+// Lector para nombres de clanes rivales en otros alfabetos (chino, japonés, coreano, cirílico).
+// Se carga solo cuando hace falta, la primera vez tarda un poco más.
+let clanWorker=null;
+async function getClanWorker(){
+  if(clanWorker) return clanWorker;
+  setProg(null,'Cargando letras de otros idiomas (chino, japonés, coreano, cirílico), solo la primera vez…');
+  const w=await Tesseract.createWorker('chi_tra+chi_sim+jpn+kor+rus+eng');
+  await w.setParameters({tessedit_pageseg_mode:'7',preserve_interword_spaces:'1'});
+  clanWorker=w; return w;
+}
+// Limpia un nombre de clan leído tal cual (sin traducir): quita basura en las orillas y los espacios entre letras chinas/japonesas
+function cleanClanName(t){
+  const CJ='\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}';
+  return String(t||'').replace(/[\r\n]+/g,' ')
+    .replace(new RegExp(`(?<=[${CJ}])\\s+(?=[${CJ}])`,'gu'),'')
+    .replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu,'').replace(/\s{2,}/g,' ').trim();
+}
+// Lee el nombre de un clan: primero en español/inglés; si no parece bien leído, con el lector de otros alfabetos
+async function readClanNameAt(src,x,y,w,h){
+  const {names}=await getWorkers(), c=grayCanvas(src,x,y,w,h,3,200);
+  await names.setParameters({tessedit_pageseg_mode:'7'});
+  const r1=await names.recognize(c), t1=cleanClanName(r1.data.text), c1=r1.data.confidence||0;
+  if((t1.match(/[a-z]/gi)||[]).length>=3&&c1>=75) return t1;
+  let t2='',c2=0;
+  try{ const r2=await (await getClanWorker()).recognize(c); t2=cleanClanName(r2.data.text); c2=r2.data.confidence||0; }catch(e){ console.error(e); }
+  const ok=t=>(t.match(/\p{L}/gu)||[]).length>=2;
+  if(ok(t2)&&(!ok(t1)||c2>=c1)) return t2;
+  return ok(t1)?t1:'';
+}
 async function parseStandings(canvas,names){
   const W=canvas.width, H=canvas.height;
   // 1) dónde está cada tarjeta: fondo gris-azulado; la nuestra es amarilla
   const d=canvas.getContext('2d').getImageData(0,0,W,H).data, px=(x,y)=>{const i=(y*W+x)*4; return [d[i],d[i+1],d[i+2]];};
-  const bandsOf=test=>{ const out=[]; let cur=null; for(let y=0;y<H;y++){ let c=0,n=0; for(let x=Math.round(W*0.08);x<W*0.92;x+=3){ n++; if(test(px(x,y))) c++; }
-      if(c/n>0.2){ if(cur&&y<=cur.y1+6) cur.y1=y; else { cur={y0:y,y1:y}; out.push(cur); } } } return out.filter(b=>b.y1-b.y0>H*0.03).map(b=>(b.y0+b.y1)/2); };
-  const cards=bandsOf(p=>Math.abs(p[0]-89)<12&&Math.abs(p[1]-98)<12&&Math.abs(p[2]-122)<12);
-  const yel=bandsOf(p=>p[0]>225&&p[1]>150&&p[1]<235&&p[2]<90);
+  const bandsOf=(test,th)=>{ const out=[]; let cur=null; for(let y=0;y<H;y++){ let c=0,n=0; for(let x=Math.round(W*0.08);x<W*0.92;x+=3){ n++; if(test(px(x,y))) c++; }
+      if(c/n>th){ if(cur&&y<=cur.y1+6) cur.y1=y; else { cur={y0:y,y1:y}; out.push(cur); } } } return out.filter(b=>b.y1-b.y0>H*0.03).map(b=>b.y0); };
+  const grey=p=>Math.abs(p[0]-89)<12&&Math.abs(p[1]-98)<12&&Math.abs(p[2]-122)<12;
+  // en capturas chicas (WhatsApp) el gris de en medio de la tarjeta es poco: se prueba con umbral bajo y, si no, con el de antes
+  let cards=bandsOf(grey,0.05); if(cards.length<2) cards=bandsOf(grey,0.2);
+  const yel=bandsOf(p=>p[0]>225&&p[1]>150&&p[1]<235&&p[2]<90,0.2);
   if(cards.length<2) return {type:'stand',emb:[],pts:[],names:[],our:null};
   const sp=cards[1]-cards[0];
   const rel=[...cards.map(y=>Math.round((y-cards[0])/sp))];
@@ -1045,21 +1078,25 @@ async function parseStandings(canvas,names){
   if(yr.length) rel.push(yr[0]);
   const first=Math.min(...rel), our=yr.length?yr[0]-first:null;
   // 2) cada tarjeta por separado: nombre (mitad de arriba), puntos y emblemas (renglón de abajo)
-  const emb=[],pts=[],nms=[];
+  const emb=[],pts=[],nms=[], tops=[];
+  for(let i=0;i<4;i++){ const t=Math.round(cards[0]+(first+i)*sp); if(t<0||t+sp*0.5>H) break; tops.push(t); }
   await names.setParameters({tessedit_pageseg_mode:'6'});
-  for(let i=0;i<4;i++){
-    // el fondo gris solo cubre la parte de arriba de la tarjeta: la ventana se recorre hacia abajo
-    const yc=cards[0]+(first+i)*sp, y0=Math.max(0,Math.round(yc-sp*0.4)), y1=Math.min(H,Math.round(yc+sp*0.6));
-    if(y1-y0<sp*0.5) break;
-    const e=(await names.recognize(grayCanvas(canvas,Math.round(W*0.412),y0,Math.round(W*0.128),y1-y0,2,200))).data.text;
-    const em=(e.match(/\d{4,6}/g)||[]).map(Number).filter(v=>v>=100&&v<200000);
-    emb.push(em.length?Math.max(...em):null);
-    const pl=(await names.recognize(grayCanvas(canvas,Math.round(W*0.285),y0,Math.round(W*0.085),y1-y0,2,200))).data.text.split('\n').map(l=>l.trim()).filter(l=>/[0-6]$/.test(l)&&l.replace(/\s/g,'').length<=3);
-    pts.push(pl.length?+pl[pl.length-1].slice(-1):null);
-    const nl=(await names.recognize(grayCanvas(canvas,Math.round(W*0.27),y0,Math.round(W*0.30),y1-y0,2,200))).data.text.split('\n').map(l=>l.trim()).filter(l=>(l.match(/[a-z]/gi)||[]).length>=3&&!/\d{4,}/.test(l));
-    nms.push(nl[0]||'');
-  }
-  await names.setParameters({tessedit_pageseg_mode:'7'});
+  try{
+    for(const t of tops){
+      const y0=Math.max(0,Math.round(t+sp*0.40)), y1=Math.min(H,Math.round(t+sp*0.97));
+      const e=(await names.recognize(grayCanvas(canvas,Math.round(W*0.412),y0,Math.round(W*0.128),y1-y0,2,200))).data.text;
+      const em=(e.match(/\d{3,6}/g)||[]).map(Number).filter(v=>v>=100&&v<200000);
+      emb.push(em.length?Math.max(...em):(tops.indexOf(t)===our&&/(^|\D)0(\D|$)/.test(e.trim())?0:null));
+      const pl=(await names.recognize(grayCanvas(canvas,Math.round(W*0.285),y0,Math.round(W*0.085),y1-y0,2,200))).data.text.split('\n').map(l=>l.trim()).filter(l=>/[0-6]$/.test(l)&&l.replace(/\s/g,'').length<=3);
+      pts.push(pl.length?+pl[pl.length-1].slice(-1):null);
+    }
+    // nombres tal cual (cualquier alfabeto); el nuestro no hace falta leerlo
+    for(let i=0;i<tops.length;i++){
+      if(i===our){ nms.push(OUR_CLAN); continue; }
+      const t=tops[i], y0=Math.round(t+sp*0.04), y1=Math.round(t+sp*0.46);
+      nms.push(await readClanNameAt(canvas,Math.round(W*0.27),y0,Math.round(W*0.285),y1-y0));
+    }
+  } finally { await names.setParameters({tessedit_pageseg_mode:'7'}); }
   return {type:'stand',emb,pts,names:nms,our};
 }
 // Otros alfabetos para nombres de clanes (se LEEN tal cual, no se traducen). Se descargan solo cuando hacen falta, una vez.
@@ -1117,32 +1154,49 @@ function applyPrep(info){
   if(read.some(n=>CJK_RE.test(n)||CYR_RE.test(n))) notes.push('(revisa que los nombres en otro alfabeto estén bien escritos)');
   return {notes};
 }
+// Los puntajes de la clasificación solo se guardan de domingo 9:00 a.m. a lunes 9:00 a.m. (el resto de la semana solo se toman los nombres)
+function standScoresOpen(d=new Date()){ const day=d.getDay(), h=d.getHours(); return (day===0&&h>=9)||(day===1&&h<9); }
 function applyStandings(info){
-  const wk=ui.minaWeek, notes=[];
-  if(info.emb.filter(v=>v!=null).length<2){ return {notes:['no pude leer la tabla; escribe puntos y emblemas a mano en “Clasificación de clanes”']}; }
-  const rv=rivalsOf(wk), slot=[null,null,null,null];
+  const wk=ui.minaWeek, notes=[], scores=standScoresOpen();
+  if(!info.names.some(Boolean)&&info.emb.filter(v=>v!=null).length<2){ return {notes:['no pude leer la tabla; escribe los clanes en Rondas → Clan rival'+(scores?' y los puntos y emblemas a mano en “Clasificación de clanes”':'')]}; }
+  const slot=[null,null,null,null];
   let our=info.our; if(our==null) our=info.names.findIndex(n=>n&&/s\s*s\s*t\s*e\s*a\s*m/i.test(n)); if(our<0) our=null;
   if(our!=null) slot[our]=OUR_CLAN;
   info.names.forEach((n,i)=>{ if(slot[i]||!n) return; const m=matchRival(wk,n); if(m&&!slot.includes(m.name)) slot[i]=m.name; });
-  let freeR=rv.filter(r=>!slot.includes(r.name)), freeS=[0,1,2,3].filter(i=>!slot[i]);
+  // clanes que aún no están en la lista de la semana: se agregan con el nombre tal cual se leyó
+  const added=[];
+  info.names.forEach((n,i)=>{ if(slot[i]||!n||rivalsOf(wk).length>=3) return; if(/s\s*s\s*t\s*e\s*a\s*m/i.test(n)&&our==null){ slot[i]=OUR_CLAN; our=i; return; }
+    setRivals(wk,[...rivalsOf(wk),{name:n}]); slot[i]=n; added.push(n); });
+  if(added.length) notes.push(`agregué ${added.length===1?'el clan':'los clanes'} ${added.join(', ')}`);
+  const rv=rivalsOf(wk);
+  let freeR=rv.filter(r=>!slot.includes(r.name)), freeS=[0,1,2,3].filter(i=>i<info.names.length&&!slot[i]);
   if(freeR.length===1&&freeS.length===1) slot[freeS[0]]=freeR[0].name;
-  else if(freeR.length>=2&&freeR.length===freeS.length){
-    // nombres ilegibles (p. ej. en chino): los emblemas solo suben, así que se conserva el orden que ya tenían
+  else if(scores&&freeR.length>=2&&freeR.length===freeS.length){
+    // nombres ilegibles: los emblemas solo suben, así que se conserva el orden que ya tenían
     const prev=Object.fromEntries(standOf(wk).rows.map(r=>[r.name,r.emb]));
     if(freeR.every(r=>prev[r.name]!=null)&&freeS.every(i=>info.emb[i]!=null)){
       const R=[...freeR].sort((x,y)=>prev[y.name]-prev[x.name]), S=[...freeS].sort((x,y)=>info.emb[y]-info.emb[x]);
       S.forEach((i,k)=>{ slot[i]=R[k].name; }); notes.push('(algunos nombres no se leyeron: los acomodé por sus emblemas anteriores)');
     }
   }
-  slot.forEach((n,i)=>{ if(!n) return; if(info.emb[i]!=null) setStand(wk,n,'emb',info.emb[i]); if(info.pts[i]!=null) setStand(wk,n,'pts',info.pts[i]);
-    notes.push(`${i+1}. ${n}: ${info.pts[i]!=null?info.pts[i]+' pts':'? pts'} · ${info.emb[i]!=null?nf(info.emb[i]):'?'}`); });
-  const miss=slot.map((n,i)=>n?null:i+1).filter(Boolean);
+  if(scores){
+    slot.forEach((n,i)=>{ if(!n) return; if(info.emb[i]!=null) setStand(wk,n,'emb',info.emb[i]); if(info.pts[i]!=null) setStand(wk,n,'pts',info.pts[i]);
+      notes.push(`${i+1}. ${n}: ${info.pts[i]!=null?info.pts[i]+' pts':'? pts'} · ${info.emb[i]!=null?nf(info.emb[i]):'?'}`); });
+  } else {
+    const rn=slot.filter(n=>n&&n!==OUR_CLAN&&!added.includes(n)); if(rn.length) notes.push(`clanes: ${rn.join(', ')}`);
+    notes.push('los puntajes solo se guardan de domingo 9 a.m. a lunes 9 a.m.');
+  }
+  const miss=slot.map((n,i)=>n||i>=info.names.length?null:i+1).filter(Boolean);
   if(miss.length) notes.push(`⚠️ no supe qué clan va en el lugar ${miss.join(', ')}: escríbelo a mano`);
   return {notes};
 }
 // Aplica lo leído a la ronda de la semana (y aprende medallas→emblemas si ya conocemos al rival)
+function uniCore(s){ return norm(s).replace(/[^\p{L}\p{N}]/gu,''); }
+function uniSim(a,b){ a=uniCore(a); b=uniCore(b); if(!a||!b) return 0; if(a===b) return 1;
+  const sh=a.length<b.length?a:b, lg=a.length<b.length?b:a; if(sh.length>=2&&lg.includes(sh)) return 0.6+0.4*sh.length/lg.length;
+  return 1-lev(a,b)/Math.max(a.length,b.length); }
 function matchRival(wk,nameRead){ const rv=rivalsOf(wk); if(!nameRead||!rv.length) return null; const toks=tokens(nameRead);
-  const best=rv.map(r=>({r,s:simToText(coreName(r.name),toks)})).sort((a,b)=>b.s-a.s)[0]; return best&&best.s>=0.6?best.r:null; }
+  const best=rv.map(r=>({r,s:Math.max(simToText(coreName(r.name),toks),uniSim(r.name,nameRead))})).sort((a,b)=>b.s-a.s)[0]; return best&&best.s>=0.6?best.r:null; }
 function applyRoundInfo(info){
   const wk=ui.minaWeek, live=minaPhaseAt(new Date());
   let ph=info.round||(['r1','r2','r3'].includes(live)?live:(['r1','r2','r3'].includes(ui.minaPhase)?ui.minaPhase:'r1'));
