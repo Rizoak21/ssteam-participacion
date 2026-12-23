@@ -338,6 +338,7 @@ body.viewer details.cfg{display:none}
     <div class="card" id="minaStand" style="overflow-x:auto"></div>
     <div class="card" id="minaRivalHist" style="overflow-x:auto"></div>
   </div>
+  <div data-mtab="fuerza"><div id="minaFuerza"></div></div>
   <div data-mtab="historial">
     <div class="card" id="minaWeekly" style="overflow-x:auto"></div>
     <div class="card" id="minaTrend" style="overflow-x:auto"></div>
@@ -1629,7 +1630,7 @@ function renderMina(){
   renderMinaStand();
   renderMinaWeekly();
   renderMinaWeekChart();
-  renderMinaTrend(); renderRivalHist();
+  renderMinaTrend(); renderRivalHist(); renderFuerza();
   setTimeout(()=>applySearch(document.getElementById('s-mina')),0);
   document.getElementById('minaTable').innerHTML=`<tr><th>Jugador</th>${MINA_PHASES.map(p=>`<th class="c">${p.id==='clasif'?'Clasif.':p.id.toUpperCase()}</th>`).join('')}<th class="c">✓</th></tr>`+
     rows.map(r=>`<tr data-n="${coreName(r.m.name)} ${(r.m.aliases||[]).join(' ')}"><td>${dot(r.m)}<span class="pl" data-player="${r.m.id}">${esc(r.m.name)}</span></td>${r.cells}<td class="c"><b>${r.done}/${r.ev||0}</b></td></tr>`).join('');
@@ -2427,7 +2428,7 @@ function roundResult(week,ph){
 const RES_TXT={ok:'la cumplimos',fail:'no la cumplimos',live:'en curso',unk:'por confirmar'};
 const ATK_TXT={ok:'no la cumplió',fail:'sí la cumplió',live:'en curso',unk:'por confirmar'};
 // ====== Pestañas de la Mina lunar ======
-const MINA_TABS=[['resumen','Ataques'],['ronda',null],['semana','Tabla'],['clanes','Clanes'],['historial','Historial']];
+const MINA_TABS=[['resumen','Ataques'],['ronda',null],['semana','Tabla'],['clanes','Clanes'],['fuerza','Fuerza'],['historial','Historial']];
 function renderMinaTabs(){
   const nMiss=ui.minaMiss||0, t=ui.minaTab||'resumen', isF=ui.minaPhase==='clasif';
   document.getElementById('minaTabs').innerHTML=MINA_TABS.map(([id,l])=>`<button class="chip ${id===t?'on':''}" data-mt="${id}">${l||(isF?'Medallas':'Rival y meta')}${id==='resumen'&&nMiss?`<b>${nMiss}</b>`:''}</button>`).join('');
@@ -2584,6 +2585,137 @@ document.addEventListener('change',e=>{
 (function(){ state.seeded=state.seeded||{}; if(state.seeded['stand-2026-11-30']) return;
   state.minaStand=state.minaStand||{}; state.minaStand['2026-11-30']={group:'Campeón',rows:{'追光極境':{pts:2,emb:47182},'Swipers RzR':{pts:2,emb:32338},'SSTeam':{pts:0,emb:26951},'ShadowHeart':{pts:0,emb:22934}}};
   state.seeded['stand-2026-11-30']=true; try{ localStorage.setItem(KEY,JSON.stringify(state)); }catch(e){} })();
+
+// ====== Fuerza de los clanes (página de estadísticas, normalmente solo los miércoles) ======
+// state.fuerza[semana de la Mina] = {at, clans:{nombre:{rank,gid,lvl,grade,gs,gsd,cores,att,cores30:[[nombre,valor]],att30:[[nombre,valor]]}}}
+const FZ_SEED={'2026-12-07':{"at":"2026-12-10T21:10:00Z","src":"Capturas del 10 dic","clans":{"SSTeam":{"rank":361,"gid":306231,"lvl":18,"grade":"Champion","gs":1485,"gsd":-10,"cores":6135,"att":73000000,"cores30":[["Tridente91",280],["ϟϟKroNos",270],["ˢˢLaSuperÑonga",265],["Puff_M_23",250],["ˢˢJulibeto",245],["Gerluis995 · UTC",245],["ˢˢIrvinMK",240],["ˢˢElmejor",220],["ˢˢYalmarˢˢ",215],["DavidNC · UTC",205],["ˢˢElOnis1989",205],["Joseo1251 · UTC",200],["ᴰʷFariSolais",200],["M☆",200],["Yourdaddy · UTC",195],["PochitaxRevan",195],["☆Pachecosaga☆",190],["ᴰʷDiamante542",185],["ˢˢRIZOAK21",185],["ˢˢchuuy",185],["Darcraft14 · UTC",185],["ˢˢSHANKS",185],["ˢˢSoni",175],["ˢˢ · RIZOAK21",175],["§§Markolico",175],["ˢˢPirineo",170],["ˢˢUnKNown",165],["ˢˢChuymaricon",165],["ChuyGay",160],["ˢˢShakatsu",155]],"att30":[["Puff_M_23",3155900],["ˢˢLaSuperÑonga",3103800],["Gerluis995 · UTC",3041800],["Yourdaddy · UTC",2920400],["ˢˢJulibeto",2819900],["☆Pachecosaga☆",2793800],["ᴰʷDiamante542",2759900],["ˢˢElOnis1989",2663100],["M☆",2634700],["ϟϟKroNos",2559800],["DavidNC · UTC",2533100],["ˢˢIrvinMK",2529400],["ˢˢShakatsu",2445600],["Darcraft14 · UTC",2443300],["PochitaxRevan",2411300],["ˢˢPirineo",2409800],["ˢˢYalmarˢˢ",2388100],["ˢˢSHANKS",2345700],["ChuyGay",2336500],["Joseo1251 · UTC",2279700],["ˢˢSoni",2268800],["ˢˢElmejor",2238400],["ᴰʷFariSolais",2188300],["Tridente91",2180000],["ˢˢRIZOAK21",2118600],["ˢˢChuymaricon",1947500],["ChuyGei",1916500],["ˢˢchuuy",1912000],["§§Markolico",1857000],["Shaw316",1795000]]},"SAMU-EMGC":{"rank":617,"gid":30592,"lvl":18,"grade":"Champion","gs":1425,"gsd":40,"cores":3315,"att":40500000,"cores30":[["ᴴ|ᶜ ØĐINϟ",190],["ᴴ|ᶜDoni5410",180],["ᴴ|ᶜPQD",170],["Ismaelˢᵃᵐᵘ",170],["ᴴ|ᶜRiduki",165],["ᴴ|ᶜwsavior",160],["ᴴ|ᶜRevoltion",150],["우야군",150],["ᴴ|ᶜferreira_2",130],["ᴴ|ᶜdiefou",125],["ᴴ|ᶜFrias",125],["ᴴ|ᶜMaRcl0",115],["ᴴ|ᶜJustinC",115],["DragonWarᴴ|ᶜ",105],["ᴴ|ᶜjoaosoua3131",105],["ᴴ|ᶜRodrigo",100],["Abdalaaaa",90],["Fbs",90],["ᴴ|ᶜJoka",85],["ᴴ|ᶜIsa2301",85],["ᴴ|ᶜIceLost",75],["ᴴ|ᶜguimozz",75],["ᴴ|ᶜSucoDeFrutas",70],["ᴴ|ᶜMaylon2",65],["biel°~°",65],["Petrusbr",65],["ᴴ|ᶜŶckety",65],["ᴴ|ᶜcheef",60],["ᴴ|ᶜAtaiidee",55],["ᴴ|ᶜK1ET-XS",55]],"att30":[["Ismaelˢᵃᵐᵘ",2531200],["ᴴ|ᶜDoni5410",2448400],["ᴴ|ᶜferreira_2",2274600],["ᴴ|ᶜAraujoleott",1728300],["우야군",1653000],["ᴴ|ᶜPQD",1611100],["ᴴ|ᶜFrias",1491500],["ᴴ|ᶜRevoltion",1489100],["ᴴ|ᶜRiduki",1486000],["ᴴ|ᶜ ØĐINϟ",1484800],["ᴴ|ᶜIsa2301",1472700],["ᴴ|ᶜwsavior",1452900],["ᴴ|ᶜŶckety",1422900],["DragonWarᴴ|ᶜ",1400100],["ᴴ|ᶜJustinC",1363400],["ᴴ|ᶜJoka",1329600],["ᴴ|ᶜMaRcl0",1276000],["ᴴ|ᶜjoaosoua3131",1120100],["Fbs",1114400],["ᴴ|ᶜRodrigo",1082800],["ᴴ|ᶜMarechal",1055900],["Abdalaaaa",1050800],["ᴴ|ᶜdiefou",1034200],["ᴴ|ᶜIceLost",1022600],["ᴴ|ᶜParadoxo",927000],["ᴴ|ᶜguimozz",905300],["ᴴ|ᶜblackrrc",846400],["ᴴ|ᶜgeooww",819200],["ᴴ|ᶜAtaiidee",810000],["ᴴ|ᶜSucoDeFrutas",793100]]},"地球防衛隊第零班":{"rank":618,"gid":31383,"lvl":18,"grade":"Champion","gs":1425,"gsd":20,"cores":3530,"att":45790000,"cores30":[["駄目太郎",330],["ĐH・鮭おに",220],["さしまる",215],["zuma3",200],["チッグマヤ",200],["SpiCa",195],["ĐH・kazuuuuuuuuu",185],["ＤＤＳ ＢＩＢ",175],["ましか11",170],["singleたすく",155],["卍丸ex",130],["服部あんな",125],["コハミロ",115],["cookTeacher",115],["ねむのよる",110],["ミスゴリ",110],["ĐH・Sota",105],["そうすけ？",105],["劇場版さくや",100],["リテヌート",85],["白凪うみ",85],["ここまさ",65],["ĐH•ngsw",65],["ĐH・みかづき",45],["ラヴさん",30],["ばかた",25],["角切りカルビ",10],["匠プレイヤー",5],["まめひば",0],["hirotarou12",0]],"att30":[["駄目太郎",3528200],["singleたすく",3414700],["チッグマヤ",3292000],["さしまる",3041200],["SpiCa",2416600],["zuma3",2298100],["劇場版さくや",2253700],["ミスゴリ",2238700],["ĐH・鮭おに",2219300],["卍丸ex",2187500],["ましか11",1922800],["コハミロ",1823400],["ĐH・kazuuuuuuuuu",1743700],["服部あんな",1504600],["ねむのよる",1449400],["ＤＤＳ ＢＩＢ",1124100],["cookTeacher",1119600],["ĐH・Sota",1070700],["リテヌート",993800],["ラヴさん",852800],["白凪うみ",838500],["ここまさ",828400],["そうすけ？",769800],["ĐH•ngsw",677900],["ĐH・みかづき",638000],["ばかた",619100],["角切りカルビ",457800],["匠プレイヤー",192800],["Jetfin1",160200],["まめひば",112600]]},"FoxStar":{"rank":619,"gid":32107,"lvl":18,"grade":"Champion","gs":1425,"gsd":20,"cores":4645,"att":52370000,"cores30":[["CaptainKangaroo",360],["RumpleForeSkin",260],["noctivor",245],["ChrisBoris",240],["Beavliever",235],["DEFcon",210],["IIIIIIII",200],["capitancrack",200],["BoosDad",175],["MeepsBETTER",160],["Jesusdopici",155],["Fasterthnursistr",150],["T3c4n0",145],["AmGumbo",140],["lloag",140],["MaTr1xG",135],["jayjay83",125],["Player 63630329",120],["hopjax",120],[".ye",120],["EliTheJah",110],["Opiophile",110],["bento89",105],["GojiButter",100],["YALCINBABAᵀᴿ",100],["BigButtBoy",95],["Alex888",95],["LighterArez",85],["Akg",80],["optimusheim",80]],"att30":[["capitancrack",2806000],["noctivor",2555600],["lloag",2494600],["Beavliever",2396500],["CaptainKangaroo",2370800],["MaTr1xG",2225900],["BoosDad",2211100],["Fasterthnursistr",2153800],["ChrisBoris",2152500],["AmGumbo",2021500],["bento89",1964500],["Jesusdopici",1875000],["BigButtBoy",1704400],["Opiophile",1694400],["hopjax",1662700],["YALCINBABAᵀᴿ",1650800],["RumpleForeSkin",1632900],["IIIIIIII",1603800],["T3c4n0",1580700],["Player 63630329",1448300],["DEFcon",1395900],["jayjay83",1385800],[".ye",1371400],["MeepsBETTER",1235300],["İLAYDA",1195400],["EliTheJah",1174000],["optimusheim",1171700],["GojiButter",1133700],["gilegend",1068500],["LighterArez",1031100]]}}}};
+function fuerzaOf(wk){ return ((state.fuerza||{})[wk])||FZ_SEED[wk]||null; }
+(function(){ state.seeded=state.seeded||{}; if(state.seeded['fuerza-2026-12-07']) return;
+  state.fuerza=state.fuerza||{}; if(!state.fuerza['2026-12-07']) state.fuerza['2026-12-07']=JSON.parse(JSON.stringify(FZ_SEED['2026-12-07']));
+  state.seeded['fuerza-2026-12-07']=true; try{ localStorage.setItem(KEY,JSON.stringify(state)); }catch(e){} })();
+function fzEdit(wk){ state.fuerza=state.fuerza||{}; if(!state.fuerza[wk]) state.fuerza[wk]=fuerzaOf(wk)?JSON.parse(JSON.stringify(fuerzaOf(wk))):{clans:{}}; state.fuerza[wk].at=new Date().toISOString(); return state.fuerza[wk]; }
+const fzM=v=>v==null?'—':(v/1e6).toLocaleString('es-MX',{minimumFractionDigits:2,maximumFractionDigits:2})+'M';
+const fzKey=s=>String(s||'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+// Nombres de clan conocidos de la semana (el de la captura viene en mayúsculas: "FOXSTAR" → "FoxStar")
+function fzClanName(txt,wk){ const k=fzKey(txt); if(!k) return '';
+  const known=[OUR_CLAN,...rivalsOf(wk).map(r=>r.name),...Object.keys((fuerzaOf(wk)||{}).clans||{})];
+  let best='',bs=0; for(const n of known){ const kn=fzKey(n); if(!kn) continue; const s=1-lev(k,kn)/Math.max(k.length,kn.length); if(s>bs){bs=s;best=n;} }
+  return bs>=0.7?best:cleanClanName(txt); }
+const FZ_MET={att:['Ataque','att30'],cores:['Núcleos','cores30']};
+function renderFuerza(){
+  const box=document.getElementById('minaFuerza'); if(!box) return;
+  const wk=ui.minaWeek, F=fuerzaOf(wk), C=(F&&F.clans)||{}, names=Object.keys(C);
+  const editor=VIEWER?'':fzEditor(wk,C);
+  if(!names.length){ box.innerHTML=`<div class="card"><h3 style="margin-top:0">Fuerza de los clanes</h3><div class="small muted">Sin datos esta semana.</div>${editor}</div>`; return; }
+  const rivals=names.filter(n=>n!==OUR_CLAN).sort((a,b)=>(C[b].att||0)-(C[a].att||0));
+  if(!rivals.includes(ui.fzRival)) ui.fzRival=rivals[0];
+  const met=ui.fzMet||'att', [metName,key]=FZ_MET[met], fmt=met==='att'?nf:(v=>nf(v)+'+');
+  const sum=n=>((C[n]||{})[key]||[]).slice(0,30).reduce((t,x)=>t+x[1],0);
+  const ours=[...((C[OUR_CLAN]||{})[key]||[])].sort((a,b)=>b[1]-a[1]).slice(0,30), theirs=[...((C[ui.fzRival]||{})[key]||[])].sort((a,b)=>b[1]-a[1]).slice(0,30);
+  const n=Math.max(ours.length,theirs.length), wins=[...Array(n)].filter((_,i)=>(ours[i]||[])[1]>((theirs[i]||[])[1]||0)).length;
+  const so=sum(OUR_CLAN), st=sum(ui.fzRival), diff=so-st, both=ours.length&&theirs.length;
+  const sorted=[...names].sort((a,b)=>(C[b].att||0)-(C[a].att||0));
+  const gsd=v=>v?`<span class="small" style="color:${v>0?'var(--ok)':'var(--bad)'}">${v>0?'+':''}${v}</span>`:'';
+  box.innerHTML=`
+  <div class="card" style="overflow-x:auto"><div class="row" style="margin-bottom:8px"><h3 style="margin:0">Fuerza de los clanes</h3>${tip(`Datos de la página de estadísticas (normalmente solo los miércoles). Núcleos = núcleos de reliquia.${F.at?`<br>Guardado: ${new Date(F.at).toLocaleString('es-MX',{dateStyle:'medium',timeStyle:'short'})}`:''}`)}</div>
+    <table><tr><th>Clan</th><th class="c">Rango</th><th class="c">Grado</th><th class="c">Núcleos</th><th class="c">Ataque</th></tr>
+    ${sorted.map(k=>{ const c=C[k]; return `<tr style="${k===OUR_CLAN?'background:rgba(255,209,102,.1)':''}"><td><b>${esc(k)}</b>${c.gid?`<div class="small muted">ID ${c.gid}${c.lvl?` · nivel ${c.lvl}`:''}</div>`:''}</td>
+      <td class="c">${c.rank??'—'}</td><td class="c">${c.gs??'—'} ${gsd(c.gsd)}</td><td class="c">${c.cores!=null?nf(c.cores)+'+':'—'}</td><td class="c"><b>${fzM(c.att)}</b></td></tr>`; }).join('')}</table></div>
+  <div class="card" style="overflow-x:auto">
+    <div class="chips">${rivals.map(r=>`<button class="chip ${r===ui.fzRival?'on':''}" data-fzr="${esc(r)}">${esc(r)}</button>`).join('')}<span class="grow"></span>${Object.entries(FZ_MET).map(([k,v])=>`<button class="chip ${k===met?'on':''}" data-fzm="${k}">${v[0]}</button>`).join('')}</div>
+    ${both?star(diff>=0?'ok':Math.abs(diff)/st<0.1?'mid':'bad',`${diff>=0?'+':'−'}${met==='att'?fzM(Math.abs(diff)):nf(Math.abs(diff))}`,`${metName} top 30 ${diff>=0?'arriba de':'abajo de'} ${esc(ui.fzRival)}`,`SSTeam ${met==='att'?fzM(so):nf(so)} · ${esc(ui.fzRival)} ${met==='att'?fzM(st):nf(st)} · ganamos ${wins} de ${n} lugares`,n?wins/n:null):''}
+    <table class="rk" style="margin-top:8px"><tr><th>#</th><th>SSTeam</th><th class="c">${metName}</th><th>${esc(ui.fzRival||'')}</th><th class="c">${metName}</th><th class="c">Dif.</th></tr>
+    ${[...Array(n)].map((_,i)=>{ const a=ours[i], b=theirs[i], d=a&&b?a[1]-b[1]:null;
+      return `<tr><td class="pos">${i+1}</td><td>${a?esc(a[0]):'—'}</td><td class="c"><b>${a?fmt(a[1]):'—'}</b></td><td>${b?esc(b[0]):'—'}</td><td class="c">${b?fmt(b[1]):'—'}</td>
+        <td class="c" style="color:${d==null?'var(--muted)':d>=0?'var(--ok)':'var(--bad)'}">${d==null?'—':(d>=0?'+':'−')+nf(Math.abs(d))}</td></tr>`; }).join('')}</table>
+    ${editor}</div>`;
+}
+// Editor (solo admin): subir capturas o corregir a mano. Formato: una línea por jugador "nombre ; valor".
+function fzEditor(wk,C){
+  const clans=[...new Set([OUR_CLAN,...rivalsOf(wk).map(r=>r.name),...Object.keys(C)])];
+  if(!clans.includes(ui.fzEc)) ui.fzEc=OUR_CLAN; const ek=ui.fzEk||'att30', c=C[ui.fzEc]||{};
+  const fld=(k,l,v,w=80)=>`<label class="small">${l} <input data-fzf="${k}" value="${v??''}" style="width:${w}px"></label>`;
+  return `<details class="adj cfg"${ui.fzOpen?' open':''}><summary>Cargar o corregir</summary>
+    <div class="row" style="margin:8px 0"><label class="btn small">Subir capturas<input type="file" accept="image/*" multiple id="fzFiles" hidden></label>${tip('Sube las capturas de la página: resumen de clanes, núcleos (Relic cores) y ataque (Attack). Los nombres se guardan tal cual. La última captura reemplaza la lista de ese clan.')}</div>
+    <div class="row"><select id="fzEc">${clans.map(n=>`<option ${n===ui.fzEc?'selected':''}>${esc(n)}</option>`).join('')}</select>
+      <select id="fzEk">${[['att30','Ataque top 30'],['cores30','Núcleos top 30']].map(([k,l])=>`<option value="${k}" ${k===ek?'selected':''}>${l}</option>`).join('')}</select></div>
+    <div class="row small" style="margin:8px 0;flex-wrap:wrap;gap:6px 12px">${fld('rank','Rango',c.rank)}${fld('gid','ID',c.gid)}${fld('lvl','Nivel',c.lvl,50)}${fld('gs','Puntaje',c.gs,60)}${fld('gsd','Cambio',c.gsd,50)}${fld('cores','Núcleos',c.cores)}${fld('att','Ataque (M)',c.att!=null?c.att/1e6:'')}</div>
+    <textarea id="fzList" rows="10" style="width:100%" placeholder="nombre ; valor">${esc((c[ek]||[]).map(x=>x[0]+' ; '+x[1]).join('\n'))}</textarea>
+    <div class="row" style="margin-top:6px"><button class="btn small" id="fzSave">Guardar</button></div></details>`;
+}
+function fzSaveEditor(){
+  const wk=ui.minaWeek, F=fzEdit(wk), name=document.getElementById('fzEc').value, ek=document.getElementById('fzEk').value;
+  const c=F.clans[name]=F.clans[name]||{};
+  document.querySelectorAll('[data-fzf]').forEach(i=>{ const k=i.dataset.fzf, v=i.value.trim();
+    if(v==='') delete c[k]; else if(k==='att') c.att=Math.round(parseFloat(v.replace(',','.'))*1e6); else c[k]=+v.replace(/[^\d\-+]/g,''); });
+  const list=document.getElementById('fzList').value.split('\n').map(l=>{ const i=l.lastIndexOf(';'); if(i<0) return null;
+    const n=l.slice(0,i).trim(), v=+l.slice(i+1).replace(/\D/g,''); return n?[n,v]:null; }).filter(Boolean).sort((a,b)=>b[1]-a[1]);
+  if(list.length) c[ek]=list; else delete c[ek];
+  save(); toast('Guardado ✅'); renderFuerza();
+}
+// ---- Lectura de capturas ----
+const fzNum=t=>+String(t||'').replace(/\D/g,'');
+function fzParseSummary(text,wk){
+  const out=[];
+  for(const l of text.split('\n')){
+    const m=l.match(/^\D*(\d{1,5})\s+(\d{3,7})\s+(.+?)\s+(\d{1,2})\s+([A-Za-z][A-Za-z ]*?)\s+(\d{3,5})\s*([+\-−–]\s*\d{1,3})?\s+(\d{2,6})\s*\+?\s+(\d+[.,]?\d*)\s*M/i);
+    if(!m) continue;
+    out.push({name:fzClanName(m[3],wk),rank:+m[1],gid:+m[2],lvl:+m[4],grade:m[5].trim(),gs:+m[6],gsd:m[7]?+m[7].replace(/[−–]/,'-').replace(/\s/g,''):0,cores:+m[8],att:Math.round(parseFloat(m[9].replace(',','.'))*1e6)});
+  }
+  return out;
+}
+function fzParseColumn(text){
+  const lines=text.split('\n').map(s=>s.trim()).filter(Boolean), rows=[]; let header='';
+  for(const l of lines){
+    const m=l.match(/^[^\p{L}\p{N}]*(\d{1,2})[\s.|)]+(.+?)\s+(\d{1,3}(?:[.,]\d{3})+|\d+)\s*\+?\s*$/u);
+    if(m&&+m[1]>=1&&+m[1]<=30){ rows.push([+m[1],m[2].replace(/^[|\s]+|[|\s]+$/g,'').trim(),fzNum(m[3])]); continue; }
+    if(!rows.length&&!/^#|name|relic|attack|cores/i.test(l)&&!header) header=l;
+  }
+  const by={}; for(const r of rows) if(!by[r[0]]) by[r[0]]=[r[1],r[2]];
+  return {header, rows:Object.keys(by).sort((a,b)=>a-b).map(k=>by[k])};
+}
+async function fzImport(files){
+  const wk=ui.minaWeek, done=[];
+  try{
+    const w=await getClanWorker();
+    for(const f of files){
+      toast(`Leyendo ${f.name}…`);
+      const cv=await fileToCanvas(f), W=cv.width, H=cv.height;
+      await w.setParameters({tessedit_pageseg_mode:'6'});
+      const full=(await w.recognize(grayCanvas(cv,0,0,W,H,2))).data.text;
+      if(/global\s*rank|guild\s*id|grade/i.test(full)){
+        const S=fzParseSummary(full,wk), F=fzEdit(wk);
+        for(const s of S){ const {name,...rest}=s; F.clans[name]=Object.assign(F.clans[name]||{},rest); done.push(`${name} (resumen)`); }
+        continue;
+      }
+      const key=/attack/i.test(full)?'att30':/relic|cores/i.test(full)?'cores30':null;
+      if(!key){ toast(`No reconocí ${f.name}`); continue; }
+      const nCols=Math.max(1,Math.min(4,(full.match(/\bNAME\b/gi)||[]).length||1)), cw=W/nCols;
+      for(let i=0;i<nCols;i++){
+        const col=fzParseColumn((await w.recognize(grayCanvas(cv,Math.round(i*cw),0,Math.round(cw),H,2))).data.text);
+        let name=fzClanName(col.header,wk);
+        if(!name||!col.rows.length) continue;
+        // Nuestro clan: el nombre se busca en la lista de miembros (la página a veces muestra el nombre anterior)
+        if(name===OUR_CLAN) col.rows=col.rows.map(([n,v])=>{ const b=bestMatches([n],state.roster)[0]; const m=b&&b.sim>=MATCH_MIN?state.roster.find(x=>x.id===b.id):null; return [m?m.name:n,v]; });
+        const F=fzEdit(wk); F.clans[name]=F.clans[name]||{}; F.clans[name][key]=col.rows.sort((a,b)=>b[1]-a[1]);
+        done.push(`${name} (${key==='att30'?'ataque':'núcleos'}: ${col.rows.length})`);
+        ui.fzEc=name; ui.fzEk=key;
+      }
+    }
+  }catch(e){ console.error(e); toast('No se pudo leer la captura'); }
+  finally{ try{ (await getClanWorker()).setParameters({tessedit_pageseg_mode:'7'}); }catch(e){} }
+  save(); ui.fzOpen=true; renderFuerza();
+  toast(done.length?`Leído: ${done.join(' · ')}. Revisa y corrige si hace falta.`:'No encontré datos en las capturas');
+}
+document.addEventListener('click',e=>{
+  const r=e.target.closest('[data-fzr]'); if(r){ ui.fzRival=r.dataset.fzr; renderFuerza(); return; }
+  const m=e.target.closest('[data-fzm]'); if(m){ ui.fzMet=m.dataset.fzm; renderFuerza(); return; }
+  if(e.target.id==='fzSave'){ ui.fzOpen=true; fzSaveEditor(); }
+});
+document.addEventListener('change',e=>{
+  if(e.target.id==='fzEc'||e.target.id==='fzEk'){ ui.fzOpen=true; ui[e.target.id]=e.target.value; renderFuerza(); }
+  if(e.target.id==='fzFiles'&&e.target.files.length){ const fs=[...e.target.files]; e.target.value=''; fzImport(fs); }
+});
 
 // ====== Resumen semanal: Fase 1 + cada ronda con su rival y debuff ======
 function renderMinaWeekly(){
@@ -2942,8 +3074,8 @@ function renderRaffle(){
     ${viceDone&&gDone?`<div class="card" style="border-color:#ffd166">
       <h3 style="margin-top:0">Resultado de la semana</h3>
       <div class="hero">
-        <div class="evc"><h3 style="font-size:16px">Vicelíderes</h3>${[...r.viceFixed,cur.vice].map(id=>`<div>${dot(member(id))}<b>${esc(rName(id))}</b></div>`).join('')}</div>
-        <div class="evc"><h3 style="font-size:16px">Miembros de gloria</h3>${[...r.gloriaFixed,...cur.gloria].map(id=>`<div>${dot(member(id))}<b>${esc(rName(id))}</b></div>`).join('')}</div>
+        <div class="evc"><h3 style="font-size:16px">Vicelíder</h3>${[cur.vice].map(id=>`<div>${dot(member(id))}<b>${esc(rName(id))}</b></div>`).join('')}</div>
+        <div class="evc"><h3 style="font-size:16px">Miembros de gloria</h3>${cur.gloria.map(id=>`<div>${dot(member(id))}<b>${esc(rName(id))}</b></div>`).join('')}</div>
       </div>
       <div class="row" style="margin-top:10px"><button class="btn" data-rcopy>Copiar mensaje</button><button class="btn" data-rimg>Descargar imagen</button><button class="btn sec" data-rsave>Guardar y empezar uno nuevo</button></div>
     </div>`:''}
@@ -3072,10 +3204,10 @@ function raffleTopImage(kind){
     note:'Sorteo aleatorio, uno a la vez.'
   });
 }
-function raffleText(){ const r=rcfg(), c=r.current;
-  return `🎲 *Sorteo semanal SSTeam*\n\n👑 *Vicelíderes*\n${[...r.viceFixed,c.vice].map(id=>'• '+rName(id)).join('\n')}\n\n⭐ *Miembros de gloria*\n${[...r.gloriaFixed,...c.gloria].map(id=>'• '+rName(id)).join('\n')}\n\n¡Felicidades! Reclamen su premio 🎁`; }
-function raffleImage(){ const r=rcfg(), c=r.current;
-  const rows=[...[...r.viceFixed,c.vice].map(id=>['👑 Vicelíder',id]),...[...r.gloriaFixed,...c.gloria].map(id=>['⭐ Gloria',id])];
+function raffleText(){ const c=rcfg().current;
+  return `🎲 *Sorteo semanal SSTeam*\n\n👑 *Vicelíder*\n• ${rName(c.vice)}\n\n⭐ *Miembros de gloria*\n${c.gloria.map(id=>'• '+rName(id)).join('\n')}\n\n¡Felicidades! Reclamen su premio 🎁`; }
+function raffleImage(){ const c=rcfg().current;
+  const rows=[['👑 Vicelíder',c.vice],...c.gloria.map(id=>['⭐ Gloria',id])];
   return drawSheet({title:'Sorteo semanal',sub:`Vicelíder y miembros de gloria · semana del ${fmtDate(ui.minaWeek)}`,
     chips:[['🎉 ¡Felicidades a los ganadores!','#ffd166']],
     cols:[{h:'#',w:50},{h:'CARGO',w:260},{h:'JUGADOR'}],
