@@ -3009,6 +3009,7 @@ function rcfg(){ state.raffle=state.raffle||{}; const r=state.raffle;
   if(!r.card) r.card={type:'normal'}; // sorteo de tarjeta en curso
   if(!r.card.req) r.card.req=['bruma']; // actividades marcadas: hay que haber participado en todas ellas
   delete r.card.need;
+  if(!r.card.minaIn) r.card.minaIn=[]; // fases de Mina marcadas (todas ellas); vacío = cualquiera
   if(!r.card.out) r.card.out=[]; // sacados a mano, solo del sorteo de tarjeta
   if(!r.cardHistory) r.cardHistory=[];
   // No participan en ningún sorteo (Thalioxa y las dos cuentas de RIZOAK21; se pueden agregar más)
@@ -3029,8 +3030,9 @@ function raffleStatus(){
     const e=(sE[m.id]||{}).score||0, b=(sB[m.id]||{}).score||0;
     const explo=hasE?e>=metaOf('explo'):null, bruma=hasB?b>=metaOf('bruma'):null;
     const all=[mina,explo,bruma].filter(x=>x!==null); 
-    const did={mina:phs.some(p=>((md[p.id].scores[m.id]||{}).score||0)>0),bruma:b>0,explo:e>0}; // participó, aunque no llegue a la cuota
-    return {m,mina,explo,bruma,e,b,did,nDid:Object.values(did).filter(Boolean).length,bActive:b>0,bAbove:b>bAvg&&b>0,all100:all.length>0&&all.every(Boolean)};
+    const mf=phs.filter(p=>((md[p.id].scores[m.id]||{}).score||0)>0).map(p=>p.id); // fases de Mina en las que participó
+    const did={mina:mf.length>0,bruma:b>0,explo:e>0}; // participó, aunque no llegue a la cuota
+    return {m,mina,explo,bruma,e,b,did,mf,nDid:Object.values(did).filter(Boolean).length,bActive:b>0,bAbove:b>bAvg&&b>0,all100:all.length>0&&all.every(Boolean)};
   });
   return {wk,phs,hasE,hasB,bAvg,list};
 }
@@ -3047,19 +3049,23 @@ function rName(id){ return (member(id)||{}).name||'—'; }
 // ====== Sorteo de tarjeta: 1 ganador entre quienes participaron en lo que se marque (Mina, Brumarina, Exploración) ======
 const CARDS={normal:'Mensual normal',pro:'Mensual pro',pase:'Pase normal'};
 const CARD_DID=[['mina','Mina','Mina'],['bruma','Brumarina','Bruma'],['explo','Exploración','Explora']];
+const CARD_MINA=[['clasif','Fase 1'],['r1','Ronda 1'],['r2','Ronda 2'],['r3','Ronda 3']];
+function cardReqText(c){ const mf=CARD_MINA.filter(f=>c.minaIn.includes(f[0])).map(f=>f[1]);
+  return CARD_DID.filter(d=>c.req.includes(d[0])).map(d=>d[1]+(d[0]==='mina'&&mf.length?` (${mf.join(', ')})`:'')).join(' + '); }
 // Sorteo extraordinario: sí entra quien ganó vicelíder o gloria; solo queda fuera quien ya ganó otra tarjeta en la misma semana de sorteo
 function cardPoolOf(st,r){ const w=raffleWeek(new Date()), inW=h=>h.ts>=w.start.getTime()&&h.ts<w.end.getTime(), out=raffleOut(r);
   r.cardHistory.filter(inW).forEach(h=>out.add(h.winner));
   r.card.out.forEach(id=>out.add(id));
-  return st.list.filter(x=>!out.has(x.m.id)&&r.card.req.length&&r.card.req.every(k=>x.did[k])).sort((a,b)=>b.nDid-a.nDid||b.b-a.b||coreName(a.m.name).localeCompare(coreName(b.m.name))); }
+  return st.list.filter(x=>!out.has(x.m.id)&&r.card.req.length&&r.card.req.every(k=>x.did[k]&&(k!=='mina'||r.card.minaIn.every(f=>x.mf.includes(f))))).sort((a,b)=>b.nDid-a.nDid||b.b-a.b||coreName(a.m.name).localeCompare(coreName(b.m.name))); }
 function cardHtml(st,r){ const c=r.card, done=!!c.winner, pool=cardPoolOf(st,r);
   const pick=(k,v,l)=>`<option value="${v}" ${String(c[k])===String(v)?'selected':''}>${l}</option>`;
   return `<div class="card" id="cardRaffle" style="border-color:${done?'var(--ok)':'var(--accent)'}">
-      <div class="row"><h3 style="margin:0">Sorteo extraordinario · Tarjeta</h3>${tip('1 ganador, todos con la misma probabilidad. Si marcas varias casillas, hay que haber participado en todas. Cuenta haber participado, aunque no se llegue a la cuota.<br>Es un sorteo extraordinario: también entra quien ganó vicelíder o gloria. No entra quien ya ganó otra tarjeta esta semana (sábado 9 p.m. a sábado 9 p.m.).')}</div>
+      <div class="row"><h3 style="margin:0">Sorteo extraordinario · Tarjeta</h3>${tip('1 ganador, todos con la misma probabilidad. Si marcas varias casillas, hay que haber participado en todas. En Mina puedes elegir la Fase 1 y las rondas; sin marcar ninguna, vale cualquiera. Cuenta haber participado, aunque no se llegue a la cuota.<br>Es un sorteo extraordinario: también entra quien ganó vicelíder o gloria. No entra quien ya ganó otra tarjeta esta semana (sábado 9 p.m. a sábado 9 p.m.).')}</div>
       <div class="row" style="gap:10px;margin-top:8px">
         <select data-cset="type" aria-label="Tarjeta" ${done?'disabled':''}>${Object.entries(CARDS).map(([k,l])=>pick('type',k,l)).join('')}</select>
       </div>
       <div class="row" style="gap:14px;margin-top:8px"><span class="small">Participó en:</span>${CARD_DID.map(d=>`<label class="row small" style="gap:6px"><input type="checkbox" data-creq="${d[0]}" ${c.req.includes(d[0])?'checked':''} ${done?'disabled':''}> ${d[1]}</label>`).join('')}${c.req.length>1?`<span class="small muted">(en ${c.req.length===3?'las tres':'las dos'})</span>`:''}</div>
+      ${c.req.includes('mina')?`<div class="row" style="gap:14px;margin-top:6px"><span class="small">Mina:</span>${CARD_MINA.map(f=>`<label class="row small" style="gap:6px"><input type="checkbox" data-cmina="${f[0]}" ${c.minaIn.includes(f[0])?'checked':''} ${done?'disabled':''}> ${f[1]}${st.phs.some(p=>p.id===f[0])?'':' <span class="muted">(sin datos)</span>'}</label>`).join('')}<span class="small muted">${c.minaIn.length===0?'(cualquiera)':c.minaIn.length>1?'(en todas las marcadas)':''}</span></div>`:''}
       <div class="vsplit">
         <div>
           <div class="small" style="margin:8px 0"><b>${pool.length}</b> participante(s).</div>
@@ -3084,7 +3090,7 @@ function cardImage(){ const c=rcfg().card;
     rows:[[{t:'pos',v:1},{t:'text',v:'🎫 '+CARDS[c.type],c:'#cfe0ff'},{t:'name',v:rName(c.winner),m:member(c.winner)}]],
     note:'¡Felicidades! Reclama tu premio 🎁'}); }
 function cardTopImage(){ const r=rcfg(), c=r.card, pool=cardPoolOf(raffleStatus(),r);
-  return drawSheet({title:`Sorteo de tarjeta · ${CARDS[c.type]}`,sub:'Participaron en '+CARD_DID.filter(d=>c.req.includes(d[0])).map(d=>d[1]).join(' + '),
+  return drawSheet({title:`Sorteo de tarjeta · ${CARDS[c.type]}`,sub:'Participaron en '+cardReqText(c),
     chips:[[`👥 ${pool.length} participantes`,'#7cc4ff'],...(c.winner?[[`🏆 Ganador: ${rName(c.winner)}`,'#ffd166']]:[])],
     cols:[{h:'#',w:50},{h:'JUGADOR'},...CARD_DID.map(d=>({h:d[1].toUpperCase(),w:150,al:'c'})),{h:'',w:170,al:'c'}],
     rows:pool.map((x,i)=>[{t:'pos',v:i+1},{t:'name',v:x.m.name,m:x.m},...CARD_DID.map(d=>({t:'text',v:x.did[d[0]]?'✓':'—',c:x.did[d[0]]?'#2ecc8f':'#8fa6cf'})),c.winner===x.m.id?{t:'pill',v:'🏆 ganador',c:'#ffd166'}:{t:'text',v:''}]),
@@ -3092,6 +3098,7 @@ function cardTopImage(){ const r=rcfg(), c=r.card, pool=cardPoolOf(raffleStatus(
 document.addEventListener('change',e=>{ const t=e.target, c=rcfg().card;
   if(t.matches('[data-cset]')) c.type=t.value;
   else if(t.matches('[data-creq]')) c.req=CARD_DID.map(d=>d[0]).filter(k=>k===t.dataset.creq?t.checked:c.req.includes(k));
+  else if(t.matches('[data-cmina]')) c.minaIn=CARD_MINA.map(f=>f[0]).filter(k=>k===t.dataset.cmina?t.checked:c.minaIn.includes(k));
   else return;
   save(); renderRaffle(); });
 document.addEventListener('click',e=>{ const hit=q=>e.target.closest(q); if(!hit('#cardRaffle')) return; const r=rcfg(), c=r.card;
@@ -3105,7 +3112,7 @@ document.addEventListener('click',e=>{ const hit=q=>e.target.closest(q); if(!hit
   if(hit('[data-cimg]')) saveCanvas(cardImage(),'sorteo-tarjeta');
   if(hit('[data-ctopimg]')) saveCanvas(cardTopImage(),'participantes-tarjeta');
   if(hit('[data-credo]')&&confirm('¿Rehacer el sorteo de tarjeta?')){ delete c.winner; delete c.ts; save(); renderRaffle(); }
-  if(hit('[data-csave]')){ r.cardHistory.push({...c}); r.card={type:c.type,req:c.req,out:c.out}; save(); renderRaffle(); toast('Sorteo guardado en el historial ✅'); }
+  if(hit('[data-csave]')){ r.cardHistory.push({...c}); r.card={type:c.type,req:c.req,minaIn:c.minaIn,out:c.out}; save(); renderRaffle(); toast('Sorteo guardado en el historial ✅'); }
   const hd=hit('[data-cdel]'); if(hd&&confirm('¿Borrar esta tarjeta del historial?')){ r.cardHistory.splice(+hd.dataset.cdel,1); save(); renderRaffle(); }
 });
 function renderRaffle(){
