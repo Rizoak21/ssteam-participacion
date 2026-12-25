@@ -469,8 +469,15 @@ function bestMatches(texts, members){
   const out=[], byCore={};
   for(const m of members){ const c=coreName(m.name); (byCore[c]=byCore[c]||[]).push(m); }
   for(const m of members){
-    const cores=[coreName(m.name), ...(m.aliases||[])];
-    let s=0; for(const c of cores) s=Math.max(s,simToText(c,toks));
+    let s=simToText(coreName(m.name),toks);
+    for(const al of (m.aliases||[])){
+      let v=simToText(al,toks); if(v<=s) continue;
+      // "Jose1251 · ChuyGay": si aparte del apodo se lee el nombre de otro miembro, manda el nombre
+      const rest=toks.filter(t=>!al.includes(t)&&simToText(al,[t])<MATCH_MIN);
+      const other=rest.length?Math.max(0,...members.filter(o=>o!==m).map(o=>simToText(coreName(o.name),rest))):0;
+      if(other>=MATCH_MIN) v=Math.min(v,other-0.05);
+      s=Math.max(s,v);
+    }
     // nombre de una sola letra (p. ej. "M☆"): solo cuenta si esa letra se leyó sola
     if(coreName(m.name).length===1&&texts.some(t=>{ const k=tokens(t); return k.length===1&&k[0]===coreName(m.name); })) s=Math.max(s,0.9);
     // Dos cuentas con el mismo nombre (p. ej. "ˢˢRIZOAK21" y "ˢˢ RIZOAK21 [Líder]"): en el juego una sale pegada
@@ -696,11 +703,31 @@ function pctClass(p){ return p==null?'s-none':p>=1?'s-ok':p>0?'s-mid':'s-bad'; }
 
 // ====== Procesamiento de imágenes ======
 function lum(r,g,b){ return 0.299*r+0.587*g+0.114*b; }
+class CapError extends Error{} // errores con mensaje ya escrito para el usuario
+class DecodeError extends CapError{}
+const waitMs=ms=>new Promise(r=>setTimeout(r,ms));
+// Segundo camino para abrir la imagen, por si createImageBitmap falla
+async function imgDecode(blob){
+  const u=URL.createObjectURL(blob);
+  try{ const im=new Image(); im.src=u; await im.decode(); return im; } finally{ URL.revokeObjectURL(u); }
+}
+// A veces el celular no logra abrir una imagen que está bien: se intenta varias veces y de dos formas
+async function openImage(file){
+  let readOk=false;
+  for(const ms of [0,300,1000]){
+    if(ms) await waitMs(ms);
+    let blob;
+    try{ blob=new Blob([await file.arrayBuffer()],{type:file.type}); readOk=true; }catch(e){ console.error(e); continue; }
+    for(const open of [createImageBitmap,imgDecode]) try{ return await open(blob); }catch(e){ console.error(e); }
+  }
+  throw new DecodeError(readOk?'El celular no pudo abrir esta imagen. Toca Reintentar.':'No se pudo leer el archivo desde la galería. Toca Reintentar o vuelve a elegirlo.');
+}
 async function fileToCanvas(file){
-  const bmp=await createImageBitmap(file);
-  const scale=Math.min(1,1100/bmp.width);
-  const c=document.createElement('canvas'); c.width=Math.round(bmp.width*scale); c.height=Math.round(bmp.height*scale);
+  const bmp=await openImage(file), bw=bmp.naturalWidth||bmp.width, bh=bmp.naturalHeight||bmp.height;
+  const scale=Math.min(1,1100/bw);
+  const c=document.createElement('canvas'); c.width=Math.round(bw*scale); c.height=Math.round(bh*scale);
   c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
+  if(bmp.close) bmp.close(); // libera la memoria de la imagen completa
   return c;
 }
 function analyze(canvas){
@@ -1335,19 +1362,19 @@ function setProg(frac,txt){
 function enqueue(files){
   const imgs=[...files].filter(f=>f.type.startsWith('image/'));
   if(!imgs.length) return;
-  queue.push(...imgs); totalCount+=imgs.length; run();
+  queue.push(...imgs.map((f,i)=>({f,pos:imgs.length>1?`Captura ${i+1} de ${imgs.length}`:''}))); totalCount+=imgs.length; run();
 }
 async function run(){
-  if(busy) return; busy=true; runPrev={}; // valores de antes de esta tanda (para comparar)
+  if(busy) return; busy=true; let bad=[]; runPrev={}; // valores de antes de esta tanda (para comparar)
   while(queue.length){
-    const f=queue.shift();
+    const item=queue.shift(), f=item.f; let cv=null;
     setProg(doneCount/totalCount,`Leyendo captura ${doneCount+1} de ${totalCount}…`);
     const sig=`${f.name}|${f.size}|${f.lastModified}`;
     if(state.batches.some(b=>b.sig===sig)){ session.unshift({id:uid(),file:f.name,error:'Esta captura ya estaba subida: se omitió para no repetirla.',dup:true}); doneCount++; renderBatches(); continue; }
-    const entry={id:uid(),file:f.name,thumb:null,error:null,batchId:null,full:URL.createObjectURL(f),rowImgs:[],showFull:false};
+    const entry={id:uid(),file:f.name,thumb:null,error:null,item,batchId:null,full:URL.createObjectURL(f),rowImgs:[],showFull:false};
     const strip=rows=>{ entry.rowImgs=rows.map(r=>r.img); rows.forEach(r=>delete r.img); return rows; };
     try{
-      const cv=await fileToCanvas(f); entry.thumb=thumb(cv);
+      cv=await fileToCanvas(f); entry.thumb=thumb(cv);
       // ¿Es la pantalla de una ronda (jefe rival / alineación de ataque)?
       const rinfo=await parseRoundScreen(cv).catch(()=>null);
       if(rinfo&&rinfo.type==='skip'){ session.unshift({id:uid(),file:f.name,thumb:entry.thumb,info:''+rinfo.msg}); doneCount++; renderBatches(); continue; }
@@ -1366,7 +1393,7 @@ async function run(){
       if(isTable(cv)){
         const res=await ocrTable(cv), prevs=res.prevs||[], rowImgs=res.map(r=>r.img);
         const rows=strip(res);
-        if(!rows.length) throw new Error('Parece una tabla, pero no pude leer sus filas.');
+        if(!rows.length) throw new CapError('Parece una tabla, pero no pude leer sus filas.');
         const batch={id:uid(),sig,ts:Date.now(),event:'mina',detected:true,source:'tabla',phase:'clasif',period:ui.minaWeek,rows};
         state.batches.push(batch); entry.batchId=batch.id;
         // F-ANT = la fase de la semana anterior: se guarda en esa semana para el historial
@@ -1381,7 +1408,7 @@ async function run(){
         session.unshift(entry); doneCount++; renderBatches(); renderAll(); continue;
       }
       const a=analyze(cv);
-      if(!a||!a.bands.length) throw new Error('No encontré filas de jugadores en esta imagen.');
+      if(!a||!a.bands.length) throw new CapError('No encontré filas de jugadores en esta imagen.');
       const ev=detectEvent(a)||document.getElementById('fallbackEvent').value;
       const rows=strip(await ocrRows(cv,a));
       if((detectEvent(a)||document.getElementById('fallbackEvent').value)==='explo') rows.forEach(r=>{ if(r.score!=null&&r.score%100!==0&&r.score>=100&&r.score%100<=5) r.score-=r.score%100; });
@@ -1395,16 +1422,20 @@ async function run(){
       }
       state.batches.push(batch); entry.batchId=batch.id; save();
     }catch(e){
-      console.error(e); entry.error=e.message||String(e);
+      console.error(e);
+      // No se pudo abrir: se deja para el final y se intenta otra vez cuando ya terminaron las demás
+      if(e instanceof DecodeError&&!item.again&&queue.length){ item.again=true; queue.push(item); URL.revokeObjectURL(entry.full); continue; }
+      entry.error=e instanceof CapError||e instanceof OcrBlocked?e.message:`No se pudo leer esta captura. Toca Reintentar. (Detalle: ${e&&e.message||e})`;
+      bad.push(f.name);
       if(e instanceof OcrBlocked){ // no tiene caso seguir con las demás
         session.unshift(entry); const rest=queue.length; queue.length=0; doneCount++;
         renderBatches(); setProg(1,'Se detuvo: '+entry.error+(rest?` (${rest} captura(s) sin procesar)`:'')); busy=false; doneCount=0; totalCount=0; return;
       }
-    }
+    }finally{ if(cv) cv.width=cv.height=0; } // suelta la memoria antes de pasar a la siguiente
     session.unshift(entry); doneCount++;
     renderBatches(); renderAll();
   }
-  setProg(1,`Listo: ${doneCount} captura(s) procesadas.`);
+  setProg(1,bad.length?`Listo: ${doneCount-bad.length} de ${doneCount} leídas · con error: ${bad.join(', ')}`:`Listo: ${doneCount} captura(s) procesadas.`);
   busy=false; doneCount=0; totalCount=0;
 }
 
@@ -1476,7 +1507,7 @@ function renderBatches(){
     if(e.tree) return treeCard(e);
     if(e.info) return `<div class="batch mini" style="border-color:var(--accent)"><div class="head">${e.thumb?`<img src="${e.thumb}" class="minithumb">`:''}<div class="grow small"><b>Datos de ronda leídos</b> · ${esc(e.info)}</div><button class="btn sec small" data-go="mina">Ver en Mina</button></div></div>`;
     if(e.dup) return `<div class="batch mini"><div class="head"><div class="grow small"><b>${esc(e.file)}</b> · <span class="muted">${esc(e.error)}</span></div></div></div>`;
-    if(e.error||!b) return `<div class="batch err"><div class="head">${e.thumb?`<img src="${e.thumb}">`:''}<div class="grow"><b>${esc(e.file)}</b><div class="small" style="color:var(--bad)">${esc(e.error||'Captura quitada')}</div></div>${!e.error&&e.deleted?`<button class="btn small" data-undo="${e.id}">↩ Recuperar</button>`:''}</div></div>`;
+    if(e.error||!b) return `<div class="batch err"><div class="head">${e.error&&e.full?`<img src="${e.thumb||e.full}" data-view="${e.id}" title="Ver captura completa" style="cursor:zoom-in" onerror="this.remove()">`:e.thumb?`<img src="${e.thumb}">`:''}<div class="grow"><b>${esc(e.file)}</b>${e.error&&e.item&&e.item.pos?` <span class="small muted">· ${e.item.pos}</span>`:''}<div class="small" style="color:var(--bad)">${esc(e.error||'Captura quitada')}</div></div>${e.error&&e.item?`<div class="row"><button class="btn small" data-retry="${e.id}">Reintentar</button><button class="btn sec small" data-view="${e.id}">${e.showFull?'Ocultar captura':'Ver captura'}</button></div>`:''}${!e.error&&e.deleted?`<button class="btn small" data-undo="${e.id}">↩ Recuperar</button>`:''}</div>${e.error&&e.showFull?`<div class="fullimg" style="margin-top:8px"><img src="${e.full}" onerror="this.replaceWith('El celular no pudo mostrar esta imagen.')"></div>`:''}</div>`;
     const unm=b.rows.filter(r=>!r.memberId).length, doubt=batchDoubts(b), nd=doubt.filter(Boolean).length;
     const okB=batchOk(b);
     if(okB && !e.open) return `<div class="batch mini" data-b="${b.id}">
@@ -1549,6 +1580,8 @@ document.getElementById('batches').addEventListener('change',ev=>{
 document.getElementById('batches').addEventListener('click',ev=>{
   const u=ev.target.dataset.undo;
   if(u){ const e=session.find(x=>x.id===u); if(e&&e.deleted){ state.batches.push(e.deleted); e.deleted=null; save(); renderBatches(); renderAll(); toast('Captura recuperada ✅'); } return; }
+  const rt=ev.target.dataset.retry;
+  if(rt){ const i=session.findIndex(x=>x.id===rt); if(i>=0){ const [e]=session.splice(i,1); URL.revokeObjectURL(e.full); queue.push({f:e.item.f,pos:e.item.pos}); totalCount++; renderBatches(); run(); } return; }
   const op=ev.target.dataset.open, cl=ev.target.dataset.close;
   if(op||cl){ const e=session.find(x=>x.id===(op||cl)); if(e){ e.open=!!op; if(cl) e.showFull=false; renderBatches(); } return; }
   const v=ev.target.dataset.view;
@@ -2973,6 +3006,9 @@ function rcfg(){ state.raffle=state.raffle||{}; const r=state.raffle;
   if(!r.opts) r.opts={viceAvg:true,gMina:false,gExplo:false,gBrumaAvg:false,weighted:false};
   if(r.opts.vMina==null){ r.opts.vMina=false; r.opts.vExplo=false; }
   if(!r.history) r.history=[];
+  if(!r.card) r.card={type:'normal',need:1}; // sorteo de tarjeta en curso
+  if(!r.card.out) r.card.out=[]; // sacados a mano, solo del sorteo de tarjeta
+  if(!r.cardHistory) r.cardHistory=[];
   // No participan en ningún sorteo (Thalioxa y las dos cuentas de RIZOAK21; se pueden agregar más)
   if(!r.excluded) r.excluded=state.roster.filter(m=>['thalioxa','rizoak21'].includes(coreName(m.name))).map(m=>m.id);
   return r; }
@@ -2991,7 +3027,8 @@ function raffleStatus(){
     const e=(sE[m.id]||{}).score||0, b=(sB[m.id]||{}).score||0;
     const explo=hasE?e>=metaOf('explo'):null, bruma=hasB?b>=metaOf('bruma'):null;
     const all=[mina,explo,bruma].filter(x=>x!==null); 
-    return {m,mina,explo,bruma,e,b,bActive:b>0,bAbove:b>bAvg&&b>0,all100:all.length>0&&all.every(Boolean)};
+    const did={mina:phs.some(p=>((md[p.id].scores[m.id]||{}).score||0)>0),bruma:b>0,explo:e>0}; // participó, aunque no llegue a la cuota
+    return {m,mina,explo,bruma,e,b,did,nDid:Object.values(did).filter(Boolean).length,bActive:b>0,bAbove:b>bAvg&&b>0,all100:all.length>0&&all.every(Boolean)};
   });
   return {wk,phs,hasE,hasB,bAvg,list};
 }
@@ -3005,6 +3042,67 @@ function currentRaffleWinners(){ const r=rcfg(), w=raffleWeek(new Date());
   const all=[...(r.history||[]), ...(r.current&&(r.current.vice||(r.current.gloria||[]).length)?[{...r.current,ts:r.current.ts||Date.now()}]:[])].filter(h=>h.ts>=w.start.getTime()&&h.ts<w.end.getTime());
   return all.length?{...all.sort((a,b)=>a.ts-b.ts)[all.length-1],week:w,r}:null; }
 function rName(id){ return (member(id)||{}).name||'—'; }
+// ====== Sorteo de tarjeta: 1 ganador entre quienes participaron en Mina, Brumarina o Exploración ======
+const CARDS={normal:'Mensual normal',pro:'Mensual pro',pase:'Pase normal'};
+const CARD_DID=[['mina','Mina','Mina'],['bruma','Brumarina','Bruma'],['explo','Exploración','Explora']];
+// Sorteo extraordinario: sí entra quien ganó vicelíder o gloria; solo queda fuera quien ya ganó otra tarjeta en la misma semana de sorteo
+function cardPoolOf(st,r){ const w=raffleWeek(new Date()), inW=h=>h.ts>=w.start.getTime()&&h.ts<w.end.getTime(), out=raffleOut(r);
+  r.cardHistory.filter(inW).forEach(h=>out.add(h.winner));
+  r.card.out.forEach(id=>out.add(id));
+  return st.list.filter(x=>!out.has(x.m.id)&&x.nDid>=r.card.need).sort((a,b)=>b.nDid-a.nDid||b.b-a.b||coreName(a.m.name).localeCompare(coreName(b.m.name))); }
+function cardHtml(st,r){ const c=r.card, done=!!c.winner, pool=cardPoolOf(st,r);
+  const pick=(k,v,l)=>`<option value="${v}" ${String(c[k])===String(v)?'selected':''}>${l}</option>`;
+  return `<div class="card" id="cardRaffle" style="border-color:${done?'var(--ok)':'var(--accent)'}">
+      <div class="row"><h3 style="margin:0">Sorteo extraordinario · Tarjeta</h3>${tip('1 ganador, todos con la misma probabilidad. Cuenta haber participado, aunque no se llegue a la cuota.<br>Es un sorteo extraordinario: también entra quien ganó vicelíder o gloria. No entra quien ya ganó otra tarjeta esta semana (sábado 9 p.m. a sábado 9 p.m.).')}</div>
+      <div class="row" style="gap:10px;margin-top:8px">
+        <select data-cset="type" aria-label="Tarjeta" ${done?'disabled':''}>${Object.entries(CARDS).map(([k,l])=>pick('type',k,l)).join('')}</select>
+        <select data-cset="need" aria-label="Quiénes entran" ${done?'disabled':''}>${pick('need',1,'Mina, Brumarina o Exploración (al menos una)')}${pick('need',3,'Mina, Brumarina y Exploración (las tres)')}</select>
+      </div>
+      <div class="vsplit">
+        <div>
+          <div class="small" style="margin:8px 0"><b>${pool.length}</b> participante(s).</div>
+          ${c.out.some(member)?`<div class="small muted">Sacados de este sorteo</div><div class="row" style="gap:6px;margin-top:4px">${c.out.filter(member).map(id=>`<span class="tag" style="font-size:13px">${dot(member(id))}${esc(rName(id))}${done?'':` <button class="btn sec small" data-cin="${id}" style="padding:0 6px;margin-left:4px">Volver a meter</button>`}</span>`).join('')}</div>`:''}
+          <div class="roll">${done?`${dot(member(c.winner)||{})}${esc(rName(c.winner))}<div class="small">${CARDS[c.type]}</div>`:''}</div>
+          <div class="row">${done?'<button class="btn" data-ccopy>Copiar mensaje</button><button class="btn" data-cimg>Descargar imagen</button><button class="btn sec" data-csave>Guardar y empezar uno nuevo</button><button class="btn sec small" data-credo>↺ Rehacer este sorteo</button>':`<button class="btn" data-cdraw ${pool.length?'':'disabled'}>Sortear tarjeta</button>`}</div>
+          ${pool.length||done?'':'<div class="small" style="color:var(--warn);margin-top:8px">Nadie cumple los requisitos. Revisa los datos o cambia quiénes entran.</div>'}
+        </div>
+        <div>
+          <div class="row" style="margin:8px 0"><span class="small grow"><b>Participantes</b></span>${pool.length?'<button class="btn small" data-ctopimg>Imagen</button>':''}</div>
+          ${pool.length?`<table class="vtop"><tr><th>#</th><th>Jugador</th>${CARD_DID.map(d=>`<th class="c">${d[2]}</th>`).join('')}${done?'':'<th></th>'}</tr>
+            ${pool.map((x,i)=>`<tr class="${c.winner===x.m.id?'win':''}"><td class="pos">${i+1}</td><td>${dot(x.m)}<span class="pl" data-player="${x.m.id}">${esc(x.m.name)}</span></td>${CARD_DID.map(d=>`<td class="c" style="color:${x.did[d[0]]?'var(--ok)':'var(--muted)'}">${x.did[d[0]]?'✓':'—'}</td>`).join('')}${done?'':`<td class="c"><button class="btn sec small" data-cout="${x.m.id}" title="Sacar de este sorteo" aria-label="Sacar a ${esc(x.m.name)}" style="padding:0 6px">✕</button></td>`}</tr>`).join('')}</table>`:'<div class="small muted">—</div>'}
+        </div>
+      </div>
+      ${r.cardHistory.length?`<details style="margin-top:10px"><summary class="small muted" style="cursor:pointer">Historial de tarjetas (${r.cardHistory.length})</summary>
+        <table><tr><th>Fecha</th><th>Tarjeta</th><th>Ganador</th><th></th></tr>${r.cardHistory.map((h,i)=>({h,i})).reverse().map(({h,i})=>`<tr><td class="small">${new Date(h.ts).toLocaleDateString('es-MX',{day:'numeric',month:'short',year:'numeric'})}</td><td>${CARDS[h.type]}</td><td>${esc(rName(h.winner))}</td><td><button class="btn danger small" data-cdel="${i}">Borrar</button></td></tr>`).join('')}</table></details>`:''}
+    </div>`; }
+function cardText(){ const c=rcfg().card; return `🎲 *Sorteo de tarjeta SSTeam*\n\n🎫 *${CARDS[c.type]}*\n• ${rName(c.winner)}\n\n¡Felicidades! Reclama tu premio 🎁`; }
+function cardImage(){ const c=rcfg().card;
+  return drawSheet({title:'Sorteo de tarjeta',sub:CARDS[c.type],countText:'1 ganador',chips:[['🎉 ¡Felicidades!','#ffd166']],
+    cols:[{h:'#',w:50},{h:'TARJETA',w:260},{h:'JUGADOR'}],
+    rows:[[{t:'pos',v:1},{t:'text',v:'🎫 '+CARDS[c.type],c:'#cfe0ff'},{t:'name',v:rName(c.winner),m:member(c.winner)}]],
+    note:'¡Felicidades! Reclama tu premio 🎁'}); }
+function cardTopImage(){ const r=rcfg(), c=r.card, pool=cardPoolOf(raffleStatus(),r);
+  return drawSheet({title:`Sorteo de tarjeta · ${CARDS[c.type]}`,sub:c.need===3?'Participaron en Mina, Brumarina y Exploración':'Participaron en Mina, Brumarina o Exploración',
+    chips:[[`👥 ${pool.length} participantes`,'#7cc4ff'],...(c.winner?[[`🏆 Ganador: ${rName(c.winner)}`,'#ffd166']]:[])],
+    cols:[{h:'#',w:50},{h:'JUGADOR'},...CARD_DID.map(d=>({h:d[1].toUpperCase(),w:150,al:'c'})),{h:'',w:170,al:'c'}],
+    rows:pool.map((x,i)=>[{t:'pos',v:i+1},{t:'name',v:x.m.name,m:x.m},...CARD_DID.map(d=>({t:'text',v:x.did[d[0]]?'✓':'—',c:x.did[d[0]]?'#2ecc8f':'#8fa6cf'})),c.winner===x.m.id?{t:'pill',v:'🏆 ganador',c:'#ffd166'}:{t:'text',v:''}]),
+    note:'Sorteo aleatorio, todos con la misma probabilidad.'}); }
+document.addEventListener('change',e=>{ const k=e.target.dataset&&e.target.dataset.cset; if(!k) return;
+  rcfg().card[k]=k==='need'?+e.target.value:e.target.value; save(); renderRaffle(); });
+document.addEventListener('click',e=>{ const hit=q=>e.target.closest(q); if(!hit('#cardRaffle')) return; const r=rcfg(), c=r.card;
+  const b=hit('[data-cdraw]');
+  if(b){ const pool=cardPoolOf(raffleStatus(),r).map(x=>({...x,t:1})); if(!pool.length) return; b.disabled=true;
+    const w=pool[randInt(pool.length)];
+    spinWheel(pool,w.m.id,`Sorteo de tarjeta · ${CARDS[c.type]}`).then(()=>{ closeWheel(); c.winner=w.m.id; c.ts=Date.now(); save(); renderRaffle(); toast('🎉 '+w.m.name); }); return; }
+  const xo=hit('[data-cout]'), xi=hit('[data-cin]');
+  if(xo||xi){ if(xo) c.out.push(xo.dataset.cout); else c.out=c.out.filter(id=>id!==xi.dataset.cin); save(); renderRaffle(); return; }
+  if(hit('[data-ccopy]')) copy(cardText());
+  if(hit('[data-cimg]')) saveCanvas(cardImage(),'sorteo-tarjeta');
+  if(hit('[data-ctopimg]')) saveCanvas(cardTopImage(),'participantes-tarjeta');
+  if(hit('[data-credo]')&&confirm('¿Rehacer el sorteo de tarjeta?')){ delete c.winner; delete c.ts; save(); renderRaffle(); }
+  if(hit('[data-csave]')){ r.cardHistory.push({...c}); r.card={type:c.type,need:c.need,out:c.out}; save(); renderRaffle(); toast('Sorteo guardado en el historial ✅'); }
+  const hd=hit('[data-cdel]'); if(hd&&confirm('¿Borrar esta tarjeta del historial?')){ r.cardHistory.splice(+hd.dataset.cdel,1); save(); renderRaffle(); }
+});
 function renderRaffle(){
   const sec=document.getElementById('s-sorteo'), r=rcfg(), st=raffleStatus(), cur=r.current||{};
   const fixed=raffleOut(r);
@@ -3079,6 +3177,8 @@ function renderRaffle(){
       </div>
       <div class="row" style="margin-top:10px"><button class="btn" data-rcopy>Copiar mensaje</button><button class="btn" data-rimg>Descargar imagen</button><button class="btn sec" data-rsave>Guardar y empezar uno nuevo</button></div>
     </div>`:''}
+
+    ${cardHtml(st,r)}
 
     <div class="card">
       <h3 style="margin-top:0">Historial</h3>
