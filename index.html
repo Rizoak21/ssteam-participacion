@@ -3006,7 +3006,11 @@ function rcfg(){ state.raffle=state.raffle||{}; const r=state.raffle;
   if(!r.opts) r.opts={viceAvg:true,gMina:false,gExplo:false,gBrumaAvg:false,weighted:false};
   if(r.opts.vMina==null){ r.opts.vMina=false; r.opts.vExplo=false; }
   if(!r.history) r.history=[];
-  if(!r.card) r.card={type:'normal'}; // sorteo de tarjeta en curso
+  if(!r.card) r.card={}; // sorteo de tarjetas en curso
+  if(!r.card.qty) r.card.qty=r.card.winner?{normal:0,pro:0,pase:0,[r.card.type]:1}:{normal:2,pro:2,pase:1}; // ganadores de cada tarjeta
+  if(!r.card.wins) r.card.wins=cardWins(r.card); // [{type,id}] en el orden en que salieron
+  if(r.card.winner){ r.card.done=true; delete r.card.winner; }
+  delete r.card.type;
   if(!r.card.req) r.card.req=['bruma']; // actividades marcadas: hay que haber participado en todas ellas
   delete r.card.need;
   if(!r.card.minaIn) r.card.minaIn=[]; // fases de Mina marcadas (todas ellas); vacío = cualquiera
@@ -3046,24 +3050,28 @@ function currentRaffleWinners(){ const r=rcfg(), w=raffleWeek(new Date());
   const all=[...(r.history||[]), ...(r.current&&(r.current.vice||(r.current.gloria||[]).length)?[{...r.current,ts:r.current.ts||Date.now()}]:[])].filter(h=>h.ts>=w.start.getTime()&&h.ts<w.end.getTime());
   return all.length?{...all.sort((a,b)=>a.ts-b.ts)[all.length-1],week:w,r}:null; }
 function rName(id){ return (member(id)||{}).name||'—'; }
-// ====== Sorteo de tarjeta: 1 ganador entre quienes participaron en lo que se marque (Mina, Brumarina, Exploración) ======
+// ====== Sorteo de tarjetas: N ganadores de cada una entre quienes participaron en lo que se marque ======
+// Antes de cada ganador, una tómbola decide qué tarjeta sigue; luego la ruleta saca a quien la gana. Nadie gana dos.
 const CARDS={normal:'Mensual normal',pro:'Mensual pro',pase:'Pase normal'};
+const CARD_COL={normal:'#7cc4ff',pro:'#ffd166',pase:'#2ecc8f'};
+function cardWins(h){ return h.wins||(h.winner?[{type:h.type,id:h.winner}]:[]); } // los sorteos viejos guardaban un solo ganador
+function cardTag(k){ return `<span style="display:inline-block;background:${CARD_COL[k]};color:#06132b;border-radius:999px;padding:2px 10px;font-weight:700;font-size:13px;white-space:nowrap">${CARDS[k]}</span>`; }
+function cardLeft(c){ return Object.keys(CARDS).flatMap(k=>Array(Math.max(0,c.qty[k]-c.wins.filter(w=>w.type===k).length)).fill(k)); } // tarjetas que faltan por sortear
+function cardByType(wins){ return Object.keys(CARDS).map(k=>[k,wins.filter(w=>w.type===k).map(w=>w.id)]).filter(x=>x[1].length); }
 const CARD_DID=[['mina','Mina','Mina'],['bruma','Brumarina','Bruma'],['explo','Exploración','Explora']];
 const CARD_MINA=[['clasif','Fase 1'],['r1','Ronda 1'],['r2','Ronda 2'],['r3','Ronda 3']];
 function cardReqText(c){ const mf=CARD_MINA.filter(f=>c.minaIn.includes(f[0])).map(f=>f[1]);
   return CARD_DID.filter(d=>c.req.includes(d[0])).map(d=>d[1]+(d[0]==='mina'&&mf.length?` (${mf.join(', ')})`:'')).join(' + '); }
 // Sorteo extraordinario: sí entra quien ganó vicelíder o gloria; solo queda fuera quien ya ganó otra tarjeta en la misma semana de sorteo
 function cardPoolOf(st,r){ const w=raffleWeek(new Date()), inW=h=>h.ts>=w.start.getTime()&&h.ts<w.end.getTime(), out=raffleOut(r);
-  r.cardHistory.filter(inW).forEach(h=>out.add(h.winner));
+  r.cardHistory.filter(inW).forEach(h=>cardWins(h).forEach(w=>out.add(w.id)));
   r.card.out.forEach(id=>out.add(id));
   return st.list.filter(x=>!out.has(x.m.id)&&(r.card.all||r.card.req.length&&r.card.req.every(k=>x.did[k]&&(k!=='mina'||r.card.minaIn.every(f=>x.mf.includes(f)))))).sort((a,b)=>b.nDid-a.nDid||b.b-a.b||coreName(a.m.name).localeCompare(coreName(b.m.name))); }
-function cardHtml(st,r){ const c=r.card, done=!!c.winner, pool=cardPoolOf(st,r);
-  const pick=(k,v,l)=>`<option value="${v}" ${String(c[k])===String(v)?'selected':''}>${l}</option>`;
+function cardHtml(st,r){ const c=r.card, done=c.wins.length>0, pool=cardPoolOf(st,r); // done = ya empezó: no se cambian las reglas a medias
+  const left=cardLeft(c), total=left.length+c.wins.length, more=!c.done&&done, wonBy=id=>c.wins.find(w=>w.id===id);
   return `<div class="card" id="cardRaffle" style="border-color:${done?'var(--ok)':'var(--accent)'}">
-      <div class="row"><h3 style="margin:0">Sorteo extraordinario · Tarjeta</h3>${tip('1 ganador, todos con la misma probabilidad. <b>Todo el clan</b>: entran todos, hayan participado o no. Si marcas varias casillas, hay que haber participado en todas. En Mina puedes elegir la Fase 1 y las rondas; sin marcar ninguna, vale cualquiera. Cuenta haber participado, aunque no se llegue a la cuota.<br>Es un sorteo extraordinario: también entra quien ganó vicelíder o gloria. No entra quien ya ganó otra tarjeta esta semana (sábado 9 p.m. a sábado 9 p.m.).')}</div>
-      <div class="row" style="gap:10px;margin-top:8px">
-        <select data-cset="type" aria-label="Tarjeta" ${done?'disabled':''}>${Object.entries(CARDS).map(([k,l])=>pick('type',k,l)).join('')}</select>
-      </div>
+      <div class="row"><h3 style="margin:0">Sorteo extraordinario · Tarjetas</h3>${tip('Elige cuántos ganadores hay de cada tarjeta. Una tómbola decide qué tarjeta se sortea y luego la ruleta saca al ganador, hasta repartirlas todas. Cada quien gana una sola.<br>Todos con la misma probabilidad. <b>Todo el clan</b>: entran todos, hayan participado o no. Si marcas varias casillas, hay que haber participado en todas. En Mina puedes elegir la Fase 1 y las rondas; sin marcar ninguna, vale cualquiera. Cuenta haber participado, aunque no se llegue a la cuota.<br>Es un sorteo extraordinario: también entra quien ganó vicelíder o gloria. No entra quien ya ganó otra tarjeta esta semana (sábado 9 p.m. a sábado 9 p.m.).')}</div>
+      <div style="margin-top:8px">${Object.keys(CARDS).map(k=>`<div class="row" style="gap:8px;margin-top:6px"><span style="min-width:130px">${cardTag(k)}</span><button class="btn sec small" data-cqty="${k}" data-d="-1" aria-label="Menos ${CARDS[k]}" ${done||c.qty[k]<1?'disabled':''}>−</button><b style="min-width:20px;text-align:center">${c.qty[k]}</b><button class="btn sec small" data-cqty="${k}" data-d="1" aria-label="Más ${CARDS[k]}" ${done||c.qty[k]>=20?'disabled':''}>+</button><span class="small muted">${c.qty[k]===1?'ganador':'ganadores'}</span></div>`).join('')}</div>
       <div class="row" style="gap:14px;margin-top:8px"><label class="row small" style="gap:6px"><input type="checkbox" data-call ${c.all?'checked':''} ${done?'disabled':''}> <b>Todo el clan</b></label></div>
       ${c.all?'':`<div class="row" style="gap:14px;margin-top:6px"><span class="small">Participó en:</span>${CARD_DID.map(d=>`<label class="row small" style="gap:6px"><input type="checkbox" data-creq="${d[0]}" ${c.req.includes(d[0])?'checked':''} ${done?'disabled':''}> ${d[1]}</label>`).join('')}${c.req.length>1?`<span class="small muted">(en ${c.req.length===3?'las tres':'las dos'})</span>`:''}</div>`}
       ${!c.all&&c.req.includes('mina')?`<div class="row" style="gap:14px;margin-top:6px"><span class="small">Mina:</span>${CARD_MINA.map(f=>`<label class="row small" style="gap:6px"><input type="checkbox" data-cmina="${f[0]}" ${c.minaIn.includes(f[0])?'checked':''} ${done?'disabled':''}> ${f[1]}${st.phs.some(p=>p.id===f[0])?'':' <span class="muted">(sin datos)</span>'}</label>`).join('')}<span class="small muted">${c.minaIn.length===0?'(cualquiera)':c.minaIn.length>1?'(en todas las marcadas)':''}</span></div>`:''}
@@ -3071,51 +3079,65 @@ function cardHtml(st,r){ const c=r.card, done=!!c.winner, pool=cardPoolOf(st,r);
         <div>
           <div class="small" style="margin:8px 0"><b>${pool.length}</b> participante(s).</div>
           ${c.out.some(member)?`<div class="small muted">Sacados de este sorteo</div><div class="row" style="gap:6px;margin-top:4px">${c.out.filter(member).map(id=>`<span class="tag" style="font-size:13px">${dot(member(id))}${esc(rName(id))}${done?'':` <button class="btn sec small" data-cin="${id}" style="padding:0 6px;margin-left:4px">Volver a meter</button>`}</span>`).join('')}</div>`:''}
-          <div class="roll">${done?`${dot(member(c.winner)||{})}${esc(rName(c.winner))}<div class="small">${CARDS[c.type]}</div>`:''}</div>
-          <div class="row">${done?'<button class="btn" data-ccopy>Copiar mensaje</button><button class="btn" data-cimg>Descargar imagen</button><button class="btn sec" data-csave>Guardar y empezar uno nuevo</button><button class="btn sec small" data-credo>↺ Rehacer este sorteo</button>':`<button class="btn" data-cdraw ${pool.length?'':'disabled'}>Sortear tarjeta</button>`}</div>
+          ${done?`<table style="margin:10px 0"><tr><th>#</th><th>Tarjeta</th><th>Ganador</th></tr>${c.wins.map((w,i)=>`<tr><td class="pos">${i+1}</td><td>${cardTag(w.type)}</td><td>${dot(member(w.id))}<b>${esc(rName(w.id))}</b></td></tr>`).join('')}</table>`:''}
+          ${more?`<div class="small" style="color:var(--warn);margin-bottom:8px">El sorteo quedó a medias: faltan ${left.length} de ${total}.</div>`:''}
+          ${c.done&&left.length?`<div class="small" style="color:var(--warn);margin-bottom:8px">Sin repartir por falta de participantes: ${left.map(k=>CARDS[k]).join(', ')}.</div>`:''}
+          ${!done&&pool.length&&pool.length<total?`<div class="small" style="color:var(--warn);margin-bottom:8px">Hay ${pool.length} participante(s) para ${total} tarjetas: ${total-pool.length} se quedará(n) sin repartir.</div>`:''}
+          <div class="row" style="margin-top:8px">${c.done?'<button class="btn" data-ccopy>Copiar mensaje</button><button class="btn" data-cimg>Descargar imagen</button><button class="btn sec" data-csave>Guardar y empezar uno nuevo</button>':`<button class="btn" data-cdraw ${pool.length&&left.length?'':'disabled'}>${more?'Continuar el sorteo':total===1?'Sortear 1 tarjeta':`Sortear ${total} tarjetas`}</button>`}${done?'<button class="btn sec small" data-credo>↺ Rehacer este sorteo</button>':''}</div>
+          ${total?'':'<div class="small" style="color:var(--warn);margin-top:8px">Pon al menos un ganador en alguna tarjeta.</div>'}
           ${pool.length||done?'':`<div class="small" style="color:var(--warn);margin-top:8px">${c.all?'No queda nadie: vuelve a meter a alguien.':c.req.length?'Nadie cumple los requisitos. Revisa los datos o quita alguna casilla.':'Marca al menos una casilla.'}</div>`}
         </div>
         <div>
           <div class="row" style="margin:8px 0"><span class="small grow"><b>Participantes</b></span>${pool.length?'<button class="btn small" data-ctopimg>Imagen</button>':''}</div>
           ${pool.length?`<table class="vtop"><tr><th>#</th><th>Jugador</th>${CARD_DID.map(d=>`<th class="c">${d[2]}</th>`).join('')}${done?'':'<th></th>'}</tr>
-            ${pool.map((x,i)=>`<tr class="${c.winner===x.m.id?'win':''}"><td class="pos">${i+1}</td><td>${dot(x.m)}<span class="pl" data-player="${x.m.id}">${esc(x.m.name)}</span></td>${CARD_DID.map(d=>`<td class="c" style="color:${x.did[d[0]]?'var(--ok)':'var(--muted)'}">${x.did[d[0]]?'✓':'—'}</td>`).join('')}${done?'':`<td class="c"><button class="btn sec small" data-cout="${x.m.id}" title="Sacar de este sorteo" aria-label="Sacar a ${esc(x.m.name)}" style="padding:0 6px">✕</button></td>`}</tr>`).join('')}</table>`:'<div class="small muted">—</div>'}
+            ${pool.map((x,i)=>`<tr class="${wonBy(x.m.id)?'win':''}"><td class="pos">${i+1}</td><td>${dot(x.m)}<span class="pl" data-player="${x.m.id}">${esc(x.m.name)}</span>${wonBy(x.m.id)?` ${cardTag(wonBy(x.m.id).type)}`:''}</td>${CARD_DID.map(d=>`<td class="c" style="color:${x.did[d[0]]?'var(--ok)':'var(--muted)'}">${x.did[d[0]]?'✓':'—'}</td>`).join('')}${done?'':`<td class="c"><button class="btn sec small" data-cout="${x.m.id}" title="Sacar de este sorteo" aria-label="Sacar a ${esc(x.m.name)}" style="padding:0 6px">✕</button></td>`}</tr>`).join('')}</table>`:'<div class="small muted">—</div>'}
         </div>
       </div>
       ${r.cardHistory.length?`<details style="margin-top:10px"><summary class="small muted" style="cursor:pointer">Historial de tarjetas (${r.cardHistory.length})</summary>
-        <table><tr><th>Fecha</th><th>Tarjeta</th><th>Ganador</th><th></th></tr>${r.cardHistory.map((h,i)=>({h,i})).reverse().map(({h,i})=>`<tr><td class="small">${new Date(h.ts).toLocaleDateString('es-MX',{day:'numeric',month:'short',year:'numeric'})}</td><td>${CARDS[h.type]}</td><td>${esc(rName(h.winner))}</td><td><button class="btn danger small" data-cdel="${i}">Borrar</button></td></tr>`).join('')}</table></details>`:''}
+        <table><tr><th>Fecha</th><th>Quién ganó qué</th><th></th></tr>${r.cardHistory.map((h,i)=>({h,i})).reverse().map(({h,i})=>`<tr><td class="small">${new Date(h.ts).toLocaleDateString('es-MX',{day:'numeric',month:'short',year:'numeric'})}</td><td>${cardByType(cardWins(h)).map(([k,ids])=>`<div style="margin:3px 0">${cardTag(k)} ${ids.map(id=>esc(rName(id))).join(', ')}</div>`).join('')}</td><td><button class="btn danger small" data-cdel="${i}">Borrar</button></td></tr>`).join('')}</table></details>`:''}
     </div>`; }
-function cardText(){ const c=rcfg().card; return `🎲 *Sorteo de tarjeta SSTeam*\n\n🎫 *${CARDS[c.type]}*\n• ${rName(c.winner)}\n\n¡Felicidades! Reclama tu premio 🎁`; }
-function cardImage(){ const c=rcfg().card;
-  return drawSheet({title:'Sorteo de tarjeta',sub:CARDS[c.type],countText:'1 ganador',chips:[['🎉 ¡Felicidades!','#ffd166']],
-    cols:[{h:'#',w:50},{h:'TARJETA',w:260},{h:'JUGADOR'}],
-    rows:[[{t:'pos',v:1},{t:'text',v:'🎫 '+CARDS[c.type],c:'#cfe0ff'},{t:'name',v:rName(c.winner),m:member(c.winner)}]],
-    note:'¡Felicidades! Reclama tu premio 🎁'}); }
+function cardText(){ const W=rcfg().card.wins;
+  return `🎲 *Sorteo de tarjetas SSTeam*\n\n${cardByType(W).map(([k,ids])=>`🎫 *${CARDS[k]}*\n${ids.map(id=>'• '+rName(id)).join('\n')}`).join('\n\n')}\n\n¡Felicidades! ${W.length===1?'Reclama tu premio':'Reclamen su premio'} 🎁`; }
+function cardImage(){ const W=rcfg().card.wins, L=cardByType(W).flatMap(([k,ids])=>ids.map(id=>({k,id})));
+  return drawSheet({title:'Sorteo de tarjetas',sub:cardByType(W).map(([k,ids])=>`${ids.length} ${CARDS[k]}`).join(' · '),countText:W.length===1?'1 ganador':W.length+' ganadores',chips:[['🎉 ¡Felicidades!','#ffd166']],
+    cols:[{h:'#',w:50},{h:'TARJETA',w:260},{h:'GANADOR'}],
+    rows:L.map((x,i)=>[{t:'pos',v:i+1},{t:'text',v:'🎫 '+CARDS[x.k],c:CARD_COL[x.k]},{t:'name',v:rName(x.id),m:member(x.id)}]),
+    note:W.length===1?'¡Felicidades! Reclama tu premio 🎁':'¡Felicidades! Reclamen su premio 🎁'}); }
 function cardTopImage(){ const r=rcfg(), c=r.card, pool=cardPoolOf(raffleStatus(),r);
-  return drawSheet({title:`Sorteo de tarjeta · ${CARDS[c.type]}`,sub:c.all?'Todo el clan':'Participaron en '+cardReqText(c),
-    chips:[[`👥 ${pool.length} participantes`,'#7cc4ff'],...(c.winner?[[`🏆 Ganador: ${rName(c.winner)}`,'#ffd166']]:[])],
-    cols:[{h:'#',w:50},{h:'JUGADOR'},...CARD_DID.map(d=>({h:d[1].toUpperCase(),w:150,al:'c'})),{h:'',w:170,al:'c'}],
-    rows:pool.map((x,i)=>[{t:'pos',v:i+1},{t:'name',v:x.m.name,m:x.m},...CARD_DID.map(d=>({t:'text',v:x.did[d[0]]?'✓':'—',c:x.did[d[0]]?'#2ecc8f':'#8fa6cf'})),c.winner===x.m.id?{t:'pill',v:'🏆 ganador',c:'#ffd166'}:{t:'text',v:''}]),
+  return drawSheet({title:'Sorteo de tarjetas · participantes',sub:c.all?'Todo el clan':'Participaron en '+cardReqText(c),
+    chips:[[`👥 ${pool.length} participantes`,'#7cc4ff'],...Object.keys(CARDS).filter(k=>c.qty[k]).map(k=>[`🎫 ${c.qty[k]} ${CARDS[k]}`,CARD_COL[k]])],
+    cols:[{h:'#',w:50},{h:'JUGADOR'},...CARD_DID.map(d=>({h:d[1].toUpperCase(),w:150,al:'c'})),{h:'',w:190,al:'c'}],
+    rows:pool.map((x,i)=>{ const w=c.wins.find(w=>w.id===x.m.id); return [{t:'pos',v:i+1},{t:'name',v:x.m.name,m:x.m},...CARD_DID.map(d=>({t:'text',v:x.did[d[0]]?'✓':'—',c:x.did[d[0]]?'#2ecc8f':'#8fa6cf'})),w?{t:'pill',v:'🏆 '+CARDS[w.type],c:CARD_COL[w.type]}:{t:'text',v:''}]; }),
     note:'Sorteo aleatorio, todos con la misma probabilidad.'}); }
+// Reparte las tarjetas que faltan. Cada ganador se guarda al salir: si se cierra la app, se puede continuar.
+async function drawCards(){ const r=rcfg(), c=r.card, total=cardLeft(c).length+c.wins.length;
+  const all=cardPoolOf(raffleStatus(),r).map(x=>({...x,t:1}));
+  for(;;){ const left=cardLeft(c), pool=all.filter(x=>!c.wins.some(w=>w.id===x.m.id)); if(!left.length||!pool.length) break;
+    const n=c.wins.length+1, log=c.wins.length?`<div class="small muted" style="margin-top:10px">Ya salieron</div>${c.wins.map(w=>`<div class="small" style="margin:4px 0">${cardTag(w.type)} ${esc(rName(w.id))}</div>`).join('')}`:'';
+    const balls=left.map((k,i)=>({m:{id:'t'+i,name:CARDS[k],color:CARD_COL[k]},t:1})), i=randInt(left.length), k=left[i];
+    if(new Set(left).size>1) await spinWheel(balls,'t'+i,`Tómbola: ¿qué tarjeta sigue?`,{sub:`Tarjeta ${n} de ${total} · quedan ${left.length} por sortear`,fakes:0,log,win:()=>`Sale: ${cardTag(k)}`});
+    const w=pool[randInt(pool.length)];
+    await spinWheel(pool,w.m.id,`Se sortea: ${CARDS[k]}`,{color:CARD_COL[k],sub:`Tarjeta ${n} de ${total}${c.qty[k]>1?` · ganador ${c.wins.filter(x=>x.type===k).length+1} de ${c.qty[k]} de ${CARDS[k]}`:''} · ${pool.length} participante(s)`,log,hold:2600,win:()=>`${dot(w.m)}${esc(w.m.name)}<div class="small">ganó ${cardTag(k)}</div>`});
+    c.wins.push({type:k,id:w.m.id}); c.ts=Date.now(); save(); }
+  closeWheel(); if(c.wins.length) c.done=true; save(); renderRaffle(); toast('🎉 ¡Listo el sorteo de tarjetas!'); }
 document.addEventListener('change',e=>{ const t=e.target, c=rcfg().card;
-  if(t.matches('[data-cset]')) c.type=t.value;
-  else if(t.matches('[data-call]')) c.all=t.checked; // entra todo el clan, haya participado o no
+  if(t.matches('[data-call]')) c.all=t.checked; // entra todo el clan, haya participado o no
   else if(t.matches('[data-creq]')) c.req=CARD_DID.map(d=>d[0]).filter(k=>k===t.dataset.creq?t.checked:c.req.includes(k));
   else if(t.matches('[data-cmina]')) c.minaIn=CARD_MINA.map(f=>f[0]).filter(k=>k===t.dataset.cmina?t.checked:c.minaIn.includes(k));
   else return;
   save(); renderRaffle(); });
 document.addEventListener('click',e=>{ const hit=q=>e.target.closest(q); if(!hit('#cardRaffle')) return; const r=rcfg(), c=r.card;
   const b=hit('[data-cdraw]');
-  if(b){ const pool=cardPoolOf(raffleStatus(),r).map(x=>({...x,t:1})); if(!pool.length) return; b.disabled=true;
-    const w=pool[randInt(pool.length)];
-    spinWheel(pool,w.m.id,`Sorteo de tarjeta · ${CARDS[c.type]}`).then(()=>{ closeWheel(); c.winner=w.m.id; c.ts=Date.now(); save(); renderRaffle(); toast('🎉 '+w.m.name); }); return; }
+  if(b){ b.disabled=true; drawCards(); return; }
+  const q=hit('[data-cqty]'); if(q){ const k=q.dataset.cqty; c.qty[k]=Math.max(0,Math.min(20,c.qty[k]+ +q.dataset.d)); save(); renderRaffle(); return; }
   const xo=hit('[data-cout]'), xi=hit('[data-cin]');
   if(xo||xi){ if(xo) c.out.push(xo.dataset.cout); else c.out=c.out.filter(id=>id!==xi.dataset.cin); save(); renderRaffle(); return; }
   if(hit('[data-ccopy]')) copy(cardText());
   if(hit('[data-cimg]')) saveCanvas(cardImage(),'sorteo-tarjeta');
   if(hit('[data-ctopimg]')) saveCanvas(cardTopImage(),'participantes-tarjeta');
-  if(hit('[data-credo]')&&confirm('¿Rehacer el sorteo de tarjeta?')){ delete c.winner; delete c.ts; save(); renderRaffle(); }
-  if(hit('[data-csave]')){ r.cardHistory.push({...c}); r.card={type:c.type,all:c.all,req:c.req,minaIn:c.minaIn,out:c.out}; save(); renderRaffle(); toast('Sorteo guardado en el historial ✅'); }
-  const hd=hit('[data-cdel]'); if(hd&&confirm('¿Borrar esta tarjeta del historial?')){ r.cardHistory.splice(+hd.dataset.cdel,1); save(); renderRaffle(); }
+  if(hit('[data-credo]')&&confirm('¿Rehacer el sorteo de tarjetas? Se borran estos ganadores.')){ c.wins=[]; delete c.done; delete c.ts; save(); renderRaffle(); }
+  if(hit('[data-csave]')){ r.cardHistory.push({ts:c.ts,qty:{...c.qty},wins:c.wins}); r.card={qty:c.qty,all:c.all,req:c.req,minaIn:c.minaIn,out:c.out}; save(); renderRaffle(); toast('Sorteo guardado en el historial ✅'); }
+  const hd=hit('[data-cdel]'); if(hd&&confirm('¿Borrar este sorteo del historial?')){ r.cardHistory.splice(+hd.dataset.cdel,1); save(); renderRaffle(); }
 });
 function renderRaffle(){
   const sec=document.getElementById('s-sorteo'), r=rcfg(), st=raffleStatus(), cur=r.current||{};
@@ -3247,27 +3269,28 @@ function drawWheel(g,R,pool,rot){
   g.fillStyle='#ffd166'; g.font='700 20px Cambria, "Segoe UI Emoji", "Noto Color Emoji", serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText('🎲',0,1);
   g.restore();
 }
-function spinWheel(pool,winnerId,title){
+// o: sub = texto bajo el título, color = color del título, fakes = amagos fijos, log = HTML abajo, win = HTML del ganador, hold = pausa al final (ms)
+function spinWheel(pool,winnerId,title,o={}){
   return new Promise(resolve=>{
     let ov=document.getElementById('wheelModal');
     if(!ov){ ov=document.createElement('div'); ov.id='wheelModal'; ov.className='modal on'; document.body.appendChild(ov); }
     ov.className='modal on';
     const R=Math.min(210,Math.floor((Math.min(window.innerWidth,520)-60)/2));
     ov.innerHTML=`<div class="sheet" style="text-align:center;max-width:520px">
-      <h2 style="margin:0 0 6px">${esc(title)}</h2>
-      <div class="small muted">${pool.length} participante(s)</div>
+      <h2 style="margin:0 0 6px${o.color?`;background:${o.color};color:#06132b;border-radius:12px;padding:6px 10px`:''}">${esc(title)}</h2>
+      <div class="small muted">${o.sub||`${pool.length} participante(s)`}</div>
       <div style="position:relative;display:inline-block;margin-top:10px">
         <div style="position:absolute;left:50%;top:-6px;transform:translateX(-50%);width:0;height:0;border-left:14px solid transparent;border-right:14px solid transparent;border-top:26px solid #ffd166;filter:drop-shadow(0 2px 3px rgba(0,0,0,.5));z-index:2"></div>
         <canvas width="${R*2+20}" height="${R*2+20}" style="display:block"></canvas>
       </div>
       <div id="wheelWin" class="roll" style="min-height:40px">&nbsp;</div>
-      <div class="row" style="justify-content:center"><button class="btn sec small" id="wheelFast">Más rápido</button>${soundBtn()}</div>
+      <div class="row" style="justify-content:center"><button class="btn sec small" id="wheelFast">Más rápido</button>${soundBtn()}</div>${o.log||''}
     </div>`;
     const cv=ov.querySelector('canvas'), g=cv.getContext('2d'), tot=pool.reduce((t,x)=>t+x.t,0);
     // ángulo del centro del ganador (con un poco de azar dentro de su rebanada)
     let acc=0; for(const x of pool){ const sw=x.t/tot*Math.PI*2; if(x.m.id===winnerId){ acc+=sw*(0.2+Math.random()*0.6); break; } acc+=sw; }
     const pointer=-Math.PI/2, TAU=Math.PI*2, start=0, t0=performance.now();
-    const plan=wheelFast?null:wheelPlan(nextFakes());
+    const plan=wheelFast?null:wheelPlan(o.fakes??nextFakes());
     // vueltas completas para que el recorrido del plan termine justo en el ganador
     const target=pointer-acc+TAU*(plan?Math.round((plan.len-pointer+acc)/TAU):6+randInt(3));
     const ease=t=>1-Math.pow(1-t,4);
@@ -3284,8 +3307,8 @@ function spinWheel(pool,winnerId,title){
       const seg=under(rot); if(seg!==lastSeg){ lastSeg=seg; tick(); }
       if(k<1) requestAnimationFrame(frame);
       else { const w=pool.find(x=>x.m.id===winnerId);
-        ov.querySelector('#wheelWin').innerHTML=`${dot(w.m)}${esc(w.m.name)}`; fanfare(); confetti();
-        setTimeout(()=>resolve(),wheelFast?700:1600); } };
+        ov.querySelector('#wheelWin').innerHTML=o.win?o.win():`${dot(w.m)}${esc(w.m.name)}`; fanfare(); confetti();
+        setTimeout(()=>resolve(),wheelFast?700:o.hold||1600); } };
     drawWheel(g,R,pool,start); requestAnimationFrame(frame);
   });
 }
