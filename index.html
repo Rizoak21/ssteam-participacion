@@ -3209,11 +3209,12 @@ let wheelFast=false;
 // Suspenso: veces que la ruleta hace como que se detiene y sigue girando. 1.er giro 2, 2.º 3, 3.º 1, 4.º 4 y se repite.
 const WHEEL_FAKES=[2,3,1,4], WHEEL_KEY='sst-ruleta-giro';
 function nextFakes(){ let n=0; try{ n=+localStorage.getItem(WHEEL_KEY)||0; localStorage.setItem(WHEEL_KEY,(n+1)%WHEEL_FAKES.length); }catch(e){} return WHEEL_FAKES[n%WHEEL_FAKES.length]; }
+// En el amago frena hasta CRAWL y acelera enseguida: nunca se para, para que no parezca que ya ganó alguien.
 // Tramos del giro: t = segundos, de velocidad a a velocidad b (rad/s); brake = frenado suave
 function wheelPlan(fakes){
-  const CRAWL=0.12, r=(a,b)=>a+Math.random()*(b-a), P=[{t:0.7,a:22,b:22}]; let v=22;
+  const CRAWL=1.2, r=(a,b)=>a+Math.random()*(b-a), P=[{t:0.7,a:22,b:22}]; let v=22;
   for(let i=0;i<fakes;i++){ const v2=r(13,18);
-    P.push({t:r(2,2.6),a:v,b:CRAWL,brake:1},{t:r(0.35,0.8),a:CRAWL,b:CRAWL},{t:0.35,a:CRAWL,b:v2},{t:r(0.2,0.6),a:v2,b:v2}); v=v2; }
+    P.push({t:r(1.5,2),a:v,b:CRAWL,brake:1},{t:0.3,a:CRAWL,b:v2},{t:r(0.2,0.6),a:v2,b:v2}); v=v2; }
   P.push({t:3,a:v,b:0,brake:1});
   const dist=(s,u)=>s.t*(s.brake?s.b*u+(s.a-s.b)*(1-Math.pow(1-u,4))/4:s.a*u+(s.b-s.a)*u*u/2);
   const at=sec=>{ let d=0; for(const s of P){ if(sec<s.t) return d+dist(s,Math.max(0,sec)/s.t); d+=dist(s,1); sec-=s.t; } return d; };
